@@ -276,7 +276,8 @@ function renderGame() {
 
 async function submitGuess() {
   if (game.busy) return;
-  if (input.value.length !== game.slots) { shake($('game-board')); return toast(`Fill all ${game.slots} boxes`); }
+  const check = validateEquation(input.value, game.slots);
+  if (!check.ok) { shake($('game-board')); return toast(check.error); }
   const guess = input.value;
   // Clear straight away so the next guess can be typed while this one is checked.
   game.busy = true;
@@ -850,7 +851,8 @@ function renderDuel() {
 }
 
 function submitRoomGuess() {
-  if (guessInput.value.length !== room.slots) { shake($('you-board')); return toast(`Fill all ${room.slots} boxes`); }
+  const check = validateEquation(guessInput.value, room.slots);
+  if (!check.ok) { shake($('you-board')); return toast(check.error); }
   send({ type: 'guess', guess: guessInput.value });
   guessInput.value = '';
 }

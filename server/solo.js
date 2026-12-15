@@ -4,7 +4,7 @@
 // counts the guesses, so leaderboard scores can be trusted. Each player has one game in
 // progress per puzzle: starting the same puzzle again (another tab, a refresh) resumes it.
 import { randomUUID } from 'node:crypto';
-import { scoreGuess, validateGuess, isSolved } from '../shared/engine.js';
+import { scoreGuess, validateEquation, isSolved } from '../shared/engine.js';
 import { getBankPuzzle, puzzlesForSlots, addEntry, getLeaderboard, cleanName } from './store.js';
 import { dailyPuzzle, isDailyId, dateKey } from './daily.js';
 import * as custom from './custom.js';
@@ -124,7 +124,7 @@ function results(s) {
 export function guess({ sessionId, guess }) {
   const s = session(sessionId);
   if (s.finished) throw new HttpError(409, 'This game is over');
-  const check = validateGuess(guess, s.puzzle.slots);
+  const check = validateEquation(guess, s.puzzle.slots);
   if (!check.ok) throw new HttpError(400, check.error);
   const feedback = scoreGuess(s.puzzle.equation, guess);
   s.history.push({ guess, feedback });

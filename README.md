@@ -33,7 +33,7 @@ same game rather than starting a fresh one.
 - Exact arithmetic: `1/2*4=2` is fine; dividing by zero and `0^0` are not
 - No leading zeros on multi-digit numbers (`07`), no unary minus (`-3+5=2`)
 
-Guesses only need to fill every box; they don't have to be valid equations.
+Guesses have to follow these rules too. An invalid guess is rejected with the reason and doesn't count as a turn.
 
 ## Running it
 

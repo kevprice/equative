@@ -124,7 +124,7 @@ export function evaluateExpression(expr) {
 }
 
 /**
- * Check that `eq` is a legal secret equation.
+ * Check that `eq` is a legal equation. Secrets and guesses both have to pass this.
  * Rules: exactly `slots` symbols, exactly one "=", at least one arithmetic operator,
  * no leading zeros on multi-digit numbers, no unary minus, and both sides are equal.
  * @returns {{ok: true} | {ok: false, error: string}}
@@ -145,13 +145,6 @@ export function validateEquation(eq, slots = eq?.length) {
   } catch (e) {
     return { ok: false, error: e.message };
   }
-  return { ok: true };
-}
-
-/** A guess only needs the right length and legal symbols; it does not have to be a valid equation. */
-export function validateGuess(guess, slots) {
-  if (typeof guess !== 'string' || guess.length !== slots) return { ok: false, error: `Fill all ${slots} boxes` };
-  for (const c of guess) if (!SYMBOLS.includes(c)) return { ok: false, error: `"${c}" is not allowed` };
   return { ok: true };
 }
 

@@ -27,7 +27,14 @@ test('solo: guess, solve, leaderboard', async () => {
   const puzzle = bank.puzzles.find((p) => p.id === '7-1');
   const s = await post('/api/solo/start', { puzzleId: '7-1' });
   assert.equal(s.slots, 7);
-  const g1 = await post('/api/solo/guess', { sessionId: s.sessionId, guess: '1234567' });
+  // Guesses that aren't true equations are rejected and don't count.
+  for (const [guess, error] of [['1234567', 'Use exactly one ='], ['12+3=16', 'Both sides must be equal']]) {
+    const bad = await post('/api/solo/guess', { sessionId: s.sessionId, guess });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.error, error);
+    assert.equal(bad.feedback, undefined);
+  }
+  const g1 = await post('/api/solo/guess', { sessionId: s.sessionId, guess: '12+3=15' });
   assert.equal(g1.solved, false);
   assert.equal(g1.answer, undefined, 'answer must not leak before solving');
   const early = await post('/api/solo/submit', { sessionId: s.sessionId, name: 'x' });
@@ -84,17 +91,19 @@ test('two players: setup, rounds, win, rematch', async () => {
 
   // Round 1: neither solves. A's guess is only revealed once B has guessed too.
   a.send({ type: 'guess', guess: '111111111' });
+  assert.equal((await a.next((m) => m.type === 'error')).message, 'Use exactly one =');
+  a.send({ type: 'guess', guess: '12*3+4=40' });
   const waitB = await b.next(state((s) => s.opponent.submitted));
   assert.equal(waitB.state.opponent.history.length, 0);
-  assert.equal(JSON.stringify(waitB.state).includes('111111111'), false, 'pending guess not shown to opponent');
-  b.send({ type: 'guess', guess: '999999999' });
+  assert.equal(JSON.stringify(waitB.state).includes('12*3+4=40'), false, 'pending guess not shown to opponent');
+  b.send({ type: 'guess', guess: '12*3+5=41' });
   const r1 = await a.next(state((s) => s.round === 2));
-  assert.deepEqual(r1.state.you.history[0].feedback.filter((f) => f === 'green').length, 1); // the 1 in 18
-  assert.equal(r1.state.opponent.history[0].guess, '999999999');
+  assert.deepEqual(r1.state.you.history[0].feedback.filter((f) => f === 'green').length, 2); // the = and the last 0
+  assert.equal(r1.state.opponent.history[0].guess, '12*3+5=41');
 
   // Round 2: A solves, B doesn't.
   a.send({ type: 'guess', guess: '6*7+18=60' });
-  b.send({ type: 'guess', guess: '90+9^0=19' });
+  b.send({ type: 'guess', guess: '12*3+6=42' });
   const over = await a.next(state((s) => s.phase === 'over'));
   assert.equal(over.state.result, 'win');
   const overB = await b.next(state((s) => s.phase === 'over'));
@@ -171,7 +180,7 @@ test('daily: same puzzle for everyone, resumes, answer hidden', async () => {
   const a = await post('/api/solo/start', { daily: true, playerId: 'daily-player-aaaa' });
   assert.equal(a.puzzleId, info.id);
   assert.equal(a.kind, 'daily');
-  await post('/api/solo/guess', { sessionId: a.sessionId, guess: '123456789' });
+  await post('/api/solo/guess', { sessionId: a.sessionId, guess: '12*3+4=40' });
   // Starting again (refresh, another tab) resumes the same game with its guesses.
   const again = await post('/api/solo/start', { daily: true, playerId: 'daily-player-aaaa' });
   assert.equal(again.sessionId, a.sessionId);
@@ -204,7 +213,7 @@ test('player-set puzzles: create, share, play, difficulty', async () => {
   // Three players: solves in 2 and 4, and one gives up after 1 guess (counts as 12).
   const play = async (playerId, wrong, solve) => {
     const s = await post('/api/solo/start', { puzzleId: p.id, playerId });
-    for (let i = 0; i < wrong; i++) await post('/api/solo/guess', { sessionId: s.sessionId, guess: '99999999' });
+    for (let i = 0; i < wrong; i++) await post('/api/solo/guess', { sessionId: s.sessionId, guess: '10+20=30' });
     return solve
       ? post('/api/solo/guess', { sessionId: s.sessionId, guess: '12+34=46' })
       : post('/api/solo/giveup', { sessionId: s.sessionId });

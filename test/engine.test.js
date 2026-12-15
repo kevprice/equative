@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateEquation, scoreGuess, keyStatuses, validateGuess } from '../shared/engine.js';
+import { validateEquation, scoreGuess, keyStatuses } from '../shared/engine.js';
 import { generateEquation, mulberry32 } from '../shared/generator.js';
 
 const valid = (eq) => validateEquation(eq, eq.length);
@@ -38,12 +38,6 @@ test('scores like wordle, including duplicates', () => {
   assert.deepEqual(scoreGuess('1+2=3', '33333'), ['red', 'red', 'red', 'red', 'green']);
   assert.deepEqual(scoreGuess('1+2=3', '3===='), ['yellow', 'red', 'red', 'green', 'red']);
   assert.deepEqual(scoreGuess('12+3=15', '21+3=15'), ['yellow', 'yellow', 'green', 'green', 'green', 'green', 'green']);
-});
-
-test('guesses need not be equations', () => {
-  assert.equal(validateGuess('+++++++++', 9).ok, true);
-  assert.equal(validateGuess('12', 9).ok, false);
-  assert.equal(validateGuess('abcdefghi', 9).ok, false);
 });
 
 test('keypad status keeps the best colour', () => {

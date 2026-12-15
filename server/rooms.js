@@ -5,7 +5,7 @@
 // equation; when both are in, both are scored and revealed together ("play"). The first to get
 // all greens wins; if both do in the same round it is a draw ("over"). Either can ask for a rematch.
 import { randomUUID, randomInt } from 'node:crypto';
-import { clampSlots, scoreGuess, validateEquation, validateGuess, isSolved } from '../shared/engine.js';
+import { clampSlots, scoreGuess, validateEquation, isSolved } from '../shared/engine.js';
 import { cleanName } from './store.js';
 import { allow, LIMITS } from './limits.js';
 
@@ -171,7 +171,7 @@ export function handleConnection(ws, { ip = 'unknown' } = {}) {
         if (room.phase !== 'play') return fail('Not guessing right now');
         if (me.pending !== null) return fail('You have already guessed this round');
         const g = String(msg.guess ?? '');
-        const check = validateGuess(g, room.slots);
+        const check = validateEquation(g, room.slots);
         if (!check.ok) return fail(check.error);
         me.pending = g;
         if (room.players.every((p) => p.pending !== null)) resolveRound(room);
