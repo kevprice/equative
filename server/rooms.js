@@ -7,6 +7,7 @@
 import { randomUUID, randomInt } from 'node:crypto';
 import { clampSlots, scoreGuess, validateEquation, validateGuess, isSolved } from '../shared/engine.js';
 import { cleanName } from './store.js';
+import { allow, LIMITS } from './limits.js';
 
 const rooms = new Map();
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -93,10 +94,22 @@ function resetForRematch(room) {
   Object.assign(room, { phase: 'setup', round: 1, winner: null });
 }
 
+/** End every game, telling connected players why (used when the server shuts down). */
+export function closeAllRooms(message) {
+  for (const room of rooms.values()) {
+    for (const p of room.players) {
+      send(p.ws, { type: 'closed', message });
+      p.ws?.close();
+    }
+  }
+  rooms.clear();
+}
+
 /** Attach message handling to a new WebSocket connection. */
-export function handleConnection(ws) {
+export function handleConnection(ws, { ip = 'unknown' } = {}) {
   let room = null;
   let me = null;
+  const connKey = Symbol('conn');
 
   const fail = (message) => send(ws, { type: 'error', message });
   const attach = (r, p) => {
@@ -108,11 +121,14 @@ export function handleConnection(ws) {
   };
 
   ws.on('message', (raw) => {
+    if (!allow(connKey, LIMITS.wsMessages.limit, LIMITS.wsMessages.windowMs)) return fail('Slow down a little');
     let msg;
     try { msg = JSON.parse(raw); } catch { return fail('Bad message'); }
 
     switch (msg.type) {
       case 'create': {
+        if (rooms.size >= LIMITS.maxRooms) return fail('The server is full right now. Try again soon.');
+        if (!allow('room:' + ip, LIMITS.roomCreates.limit, LIMITS.roomCreates.windowMs)) return fail('Too many rooms created. Try again in a few minutes.');
         const r = { code: newCode(), slots: clampSlots(msg.slots), phase: 'setup', round: 1, winner: null, players: [], lastActive: Date.now() };
         r.players.push(newPlayer(msg.name, ws));
         rooms.set(r.code, r);

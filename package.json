@@ -9,7 +9,7 @@
     "test": "node --test test/",
     "generate-bank": "node scripts/generate-bank.js"
   },
-  "engines": { "node": ">=18" },
+  "engines": { "node": "24.x" },
   "dependencies": {
     "ws": "^8.18.0"
   }

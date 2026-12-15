@@ -33,7 +33,8 @@ npm install
 npm start
 ```
 
-Then open http://localhost:3000. Set `PORT` to change the port. Leaderboards are saved to `data/leaderboard.json`.
+Then open http://localhost:3000. Set `PORT` to change the port. Leaderboards are saved to `data/leaderboard.json`
+(or `LEADERBOARD_FILE` if set). Needs Node 24.
 
 ```powershell
 npm test
@@ -46,9 +47,29 @@ npm run generate-bank
 `generate-bank` rebuilds the puzzle bank (seeded, so it is reproducible). Regenerating changes the puzzles behind
 existing leaderboard IDs, so clear `data/leaderboard.json` if you do.
 
+## Deploying to Railway
+
+Railway detects the Node app and runs `npm start` on the `PORT` it provides. In the service settings:
+
+1. **Add a volume** (any mount path, e.g. `/data`). Leaderboards are saved there automatically through
+   `RAILWAY_VOLUME_MOUNT_PATH`; without a volume they are wiped on every deploy.
+2. **Set the healthcheck path** to `/api/health`.
+3. **Keep one replica.** Two-player rooms live in the server's memory, and Railway doesn't allow replicas with a volume anyway.
+
+A redeploy ends any two-player games in progress; players see "The server is restarting" and return to the home screen.
+Leaderboard entries are written to disk as they're submitted, so none are lost.
+
+### Limits and fair play
+
+- Per IP: 60 solo games started and 20 rooms created per 10 minutes. Per connection: 120 messages a minute.
+  Server-wide caps of 20,000 solo games and 2,000 rooms. All in `server/limits.js`.
+- Only the first game in which a browser sees a puzzle's answer (by solving it or giving up) can go on that puzzle's
+  leaderboard; later games are marked "practice". This is tracked in memory by a random ID kept in the browser, so it
+  resets when the server restarts and can be dodged by clearing browser data. Stopping that fully would need accounts.
+
 ## Layout
 
 - `shared/engine.js`: equation validation, scoring, keypad colours (used by both server and browser)
 - `shared/generator.js`: random equation generator for the bank and the "Random" button
-- `server/`: HTTP + WebSocket server (`rooms.js` two-player, `solo.js` solo games, `store.js` bank and leaderboards)
+- `server/`: HTTP + WebSocket server (`rooms.js` two-player, `solo.js` solo games, `store.js` bank and leaderboards, `limits.js` rate limits)
 - `public/`: the browser app (no build step)

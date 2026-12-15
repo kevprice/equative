@@ -1,10 +1,17 @@
-// Puzzle bank (read-only) and leaderboard (persisted to data/leaderboard.json).
-import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
+// Puzzle bank (read-only) and leaderboard (saved to a JSON file).
+import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dataDir = fileURLToPath(new URL('../data/', import.meta.url));
 const bankFile = dataDir + 'bank.json';
-const boardFile = process.env.LEADERBOARD_FILE ?? dataDir + 'leaderboard.json';
+// On Railway, attach a volume and the leaderboard is kept there automatically,
+// so it survives redeploys. LEADERBOARD_FILE overrides the location.
+const boardFile = process.env.LEADERBOARD_FILE
+  || (process.env.RAILWAY_VOLUME_MOUNT_PATH && join(process.env.RAILWAY_VOLUME_MOUNT_PATH, 'leaderboard.json'))
+  || dataDir + 'leaderboard.json';
+mkdirSync(dirname(boardFile), { recursive: true });
+export const leaderboardPath = boardFile;
 
 const KEEP = 100; // entries kept per puzzle
 export const SHOW = 10; // entries shown per puzzle
@@ -21,14 +28,12 @@ if (existsSync(boardFile)) {
   try { boards = JSON.parse(readFileSync(boardFile, 'utf8')); } catch { boards = {}; }
 }
 
-let saveTimer = null;
+// Written straight away (not batched): Railway stops old deployments almost
+// immediately on redeploy, so a delayed write could lose a score.
 function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const tmp = boardFile + '.tmp';
-    writeFileSync(tmp, JSON.stringify(boards));
-    renameSync(tmp, boardFile);
-  }, 200);
+  const tmp = boardFile + '.tmp';
+  writeFileSync(tmp, JSON.stringify(boards));
+  renameSync(tmp, boardFile);
 }
 
 const sortEntries = (a, b) => a.guesses - b.guesses || a.ms - b.ms || a.at.localeCompare(b.at);

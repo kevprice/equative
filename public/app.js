@@ -35,6 +35,13 @@ async function api(path, body) {
   return data;
 }
 
+// A random ID for this browser, so the server can tell when you've already seen a puzzle's answer.
+function playerId() {
+  let id = store.get('playerId');
+  if (!id) { id = crypto.randomUUID(); store.set('playerId', id); }
+  return id;
+}
+
 const playerName = () => $('name').value.trim() || 'Player';
 const fmtTime = (ms) => {
   const s = Math.round(ms / 1000);
@@ -182,9 +189,10 @@ async function loadPuzzleList() {
 
 async function startSolo(req) {
   try {
-    const s = await api('/api/solo/start', req);
+    const s = await api('/api/solo/start', { ...req, playerId: playerId() });
     solo = { ...s, history: [], done: false, lastRevealed: 0 };
-    $('solo-title').textContent = `Puzzle #${s.number} · ${s.slots} boxes`;
+    $('solo-title').textContent = `Puzzle #${s.number} · ${s.slots} boxes` + (s.ranked ? '' : ' · practice');
+    if (!s.ranked) toast("You've seen this answer before, so this game won't go on the leaderboard");
     $('solo-done').hidden = true;
     $('solo-giveup').hidden = false;
     document.documentElement.style.setProperty('--slots', s.slots);
@@ -224,7 +232,7 @@ async function soloGuess() {
       const mine = solvedLocal();
       if (!mine[solo.puzzleId] || r.guesses < mine[solo.puzzleId]) { mine[solo.puzzleId] = r.guesses; store.set('solved', mine); }
       renderSolo();
-      showSoloDone({ solved: true, answer: r.answer, guesses: r.guesses, ms: r.ms, leaderboard: r.leaderboard });
+      showSoloDone({ solved: true, ranked: r.ranked, answer: r.answer, guesses: r.guesses, ms: r.ms, leaderboard: r.leaderboard });
     } else {
       renderSolo();
     }
@@ -237,7 +245,7 @@ async function soloGuess() {
   }
 }
 
-function showSoloDone({ solved, answer, guesses, ms, leaderboard }) {
+function showSoloDone({ solved, ranked = false, answer, guesses, ms, leaderboard }) {
   setInput(null);
   $('solo-giveup').hidden = true;
   $('solo-done').hidden = false;
@@ -245,9 +253,9 @@ function showSoloDone({ solved, answer, guesses, ms, leaderboard }) {
     ? `Solved in ${guesses} ${guesses === 1 ? 'guess' : 'guesses'} (${fmtTime(ms)})`
     : 'The equation was';
   $('solo-answer').textContent = [...answer].map(displaySymbol).join('');
-  $('solo-submit').hidden = !solved;
+  $('solo-submit').hidden = !(solved && ranked);
   $('solo-name').value = playerName() === 'Player' ? '' : playerName();
-  $('solo-rank').textContent = '';
+  $('solo-rank').textContent = solved && !ranked ? "Practice game: you'd seen this answer before, so it isn't on the leaderboard." : '';
   renderLeaderboard(leaderboard);
   $('solo-done').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -376,6 +384,15 @@ function onMessage(msg) {
       roomStore.del();
       wantConnection = false;
       toast('That room has closed');
+      history.replaceState(null, '', '/');
+      go('home');
+      break;
+    case 'closed':
+      creds = null;
+      roomStore.del();
+      wantConnection = false;
+      room = null;
+      toast(msg.message);
       history.replaceState(null, '', '/');
       go('home');
       break;

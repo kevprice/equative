@@ -107,3 +107,47 @@ test('two players: setup, rounds, win, rematch', async () => {
   assert.equal(again.state.you.secret, null);
   a.ws.close(); b.ws.close();
 });
+
+test('health check', async () => {
+  const r = await fetch(base + '/api/health').then((x) => x.json());
+  assert.deepEqual(r, { ok: true });
+});
+
+test('solo: seeing the answer in one game stops another game ranking', async () => {
+  const puzzle = bank.puzzles.find((p) => p.id === '7-3');
+  const playerId = 'test-player-1234';
+  const a = await post('/api/solo/start', { puzzleId: '7-3', playerId });
+  const b = await post('/api/solo/start', { puzzleId: '7-3', playerId });
+  assert.equal(a.ranked, true);
+  await post('/api/solo/giveup', { sessionId: a.sessionId });
+  const g = await post('/api/solo/guess', { sessionId: b.sessionId, guess: puzzle.equation });
+  assert.equal(g.solved, true);
+  assert.equal(g.ranked, false);
+  const sub = await post('/api/solo/submit', { sessionId: b.sessionId, name: 'Cheat' });
+  assert.equal(sub.status, 409);
+  const c = await post('/api/solo/start', { puzzleId: '7-3', playerId });
+  assert.equal(c.ranked, false);
+  // A different player is unaffected.
+  const d = await post('/api/solo/start', { puzzleId: '7-3', playerId: 'someone-else-5678' });
+  assert.equal(d.ranked, true);
+});
+
+test('solo: starting too many games is rate limited', async () => {
+  const headers = { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' };
+  const statuses = [];
+  for (let i = 0; i < 62; i++) {
+    const r = await fetch(base + '/api/solo/start', { method: 'POST', headers, body: JSON.stringify({ slots: 9 }) });
+    statuses.push(r.status);
+  }
+  assert.equal(statuses.filter((s) => s === 200).length, 60);
+  assert.equal(statuses.at(-1), 429);
+});
+
+test('volume path is used when Railway provides one', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'equative-vol-'));
+  const { execFileSync } = await import('node:child_process');
+  const out = execFileSync(process.execPath, ['-e', "import('./server/store.js').then(m => console.log(m.leaderboardPath))"], {
+    env: { ...process.env, RAILWAY_VOLUME_MOUNT_PATH: dir, LEADERBOARD_FILE: '' },
+  }).toString().trim();
+  assert.equal(out, join(dir, 'leaderboard.json'));
+});

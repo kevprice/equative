@@ -8,7 +8,8 @@ import { clampSlots, MIN_SLOTS, MAX_SLOTS, DEFAULT_SLOTS } from '../shared/engin
 import { generateEquation } from '../shared/generator.js';
 import { puzzlesForSlots, puzzleStats, getLeaderboard, getPuzzle } from './store.js';
 import * as solo from './solo.js';
-import { handleConnection } from './rooms.js';
+import { handleConnection, closeAllRooms } from './rooms.js';
+import { clientIp } from './limits.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -31,6 +32,9 @@ async function readBody(req) {
 
 async function api(req, res, url) {
   const p = url.pathname;
+  if (req.method === 'GET' && p === '/api/health') {
+    return json(res, 200, { ok: true });
+  }
   if (req.method === 'GET' && p === '/api/config') {
     return json(res, 200, { minSlots: MIN_SLOTS, maxSlots: MAX_SLOTS, defaultSlots: DEFAULT_SLOTS });
   }
@@ -48,7 +52,7 @@ async function api(req, res, url) {
   }
   if (req.method === 'POST') {
     const routes = { '/api/solo/start': solo.start, '/api/solo/guess': solo.guess, '/api/solo/giveup': solo.giveUp, '/api/solo/submit': solo.submit };
-    if (routes[p]) return json(res, 200, routes[p](await readBody(req)));
+    if (routes[p]) return json(res, 200, routes[p](await readBody(req), { ip: clientIp(req) }));
   }
   return json(res, 404, { error: 'Not found' });
 }
@@ -83,7 +87,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
-wss.on('connection', handleConnection);
+wss.on('connection', (ws, req) => handleConnection(ws, { ip: clientIp(req) }));
 
 // Keep connections alive through proxies, and drop dead ones.
 setInterval(() => {
@@ -96,3 +100,14 @@ setInterval(() => {
 wss.on('connection', (ws) => { ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; }); });
 
 server.listen(PORT, () => console.log(`Equative on http://localhost:${PORT}`));
+
+// Railway sends SIGTERM on redeploy. Tell players before the connection drops,
+// then exit. (Leaderboard entries are already saved as they happen.)
+function shutdown(signal) {
+  console.log(`${signal} received, shutting down`);
+  closeAllRooms('The server is restarting. This game has ended.');
+  server.close();
+  setTimeout(() => process.exit(0), 500).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
