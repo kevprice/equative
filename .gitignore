@@ -1,3 +1,4 @@
 node_modules/
 data/leaderboard.json
 data/*.tmp
+data/custom-puzzles.json

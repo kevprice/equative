@@ -1,6 +1,6 @@
 import {
   MIN_SLOTS, MAX_SLOTS, DEFAULT_SLOTS, displaySymbol, normalizeKey,
-  validateEquation, keyStatuses, isSolved,
+  validateEquation, keyStatuses,
 } from '/shared/engine.js';
 
 // ---------- small helpers ----------
@@ -16,6 +16,7 @@ const store = {
   set: (k, v) => localStorage.setItem('equative.' + k, JSON.stringify(v)),
   del: (k) => localStorage.removeItem('equative.' + k),
 };
+const pretty = (eq) => [...eq].map(displaySymbol).join('');
 
 let toastTimer;
 function toast(msg) {
@@ -23,7 +24,7 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
 async function api(path, body) {
@@ -35,34 +36,33 @@ async function api(path, body) {
   return data;
 }
 
-// A random ID for this browser, so the server can tell when you've already seen a puzzle's answer.
+// A random ID for this browser, so the server can resume your games and tell when
+// you've already seen a puzzle's answer.
 function playerId() {
   let id = store.get('playerId');
   if (!id) { id = crypto.randomUUID(); store.set('playerId', id); }
   return id;
 }
+const savedName = () => store.get('name', '');
+const saveName = (n) => { if (n?.trim()) store.set('name', n.trim()); };
 
-const playerName = () => $('name').value.trim() || 'Player';
 const fmtTime = (ms) => {
   const s = Math.round(ms / 1000);
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}m`;
 };
+const guesses = (n) => `${n} ${n === 1 ? 'guess' : 'guesses'}`;
 
-// ---------- views ----------
-let currentView = 'home';
-function go(view) {
-  currentView = view;
-  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'view-' + view;
-  if (view === 'home') setInput(null);
-  if (view === 'solo-list') { setInput(null); loadPuzzleList(); }
-  window.scrollTo(0, 0);
+async function shareText(text, url) {
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text, url }); return; }
+  } catch { return; } // cancelled
+  const full = url ? `${text}\n${url}` : text;
+  try { await navigator.clipboard.writeText(full); toast('Copied to clipboard'); } catch { prompt('Copy this:', full); }
 }
 
 // ---------- tiles ----------
-/**
- * One row of tiles. `text` may be shorter than `slots` (an entry in progress).
- * `feedback` colours the tiles. `cursor` highlights the next box to fill.
- */
 function tilesRow({ text = '', slots, feedback = null, cursor = false, cls = '', num = null, reveal = false }) {
   const row = el('div', 'tiles ' + cls);
   if (reveal) row.classList.add('reveal');
@@ -72,20 +72,52 @@ function tilesRow({ text = '', slots, feedback = null, cursor = false, cls = '',
     const t = el('div', 'tile', c ? displaySymbol(c) : '');
     t.style.setProperty('--i', i);
     if (c) t.classList.add('filled');
-    if (feedback) t.classList.add(feedback[i]);
+    if (feedback) { t.classList.add(feedback[i]); t.setAttribute('aria-label', `${c} ${feedback[i]}`); }
     if (cursor && i === text.length) t.classList.add('cursor');
-    if (feedback) t.setAttribute('aria-label', `${c} ${feedback[i]}`);
     row.append(t);
   }
   return row;
 }
 
-function shake(board) {
-  const row = board.querySelector('.tiles.active');
+function shake(container) {
+  const row = container?.querySelector('.tiles.active');
   if (!row) return;
   row.classList.remove('shake');
   void row.offsetWidth;
   row.classList.add('shake');
+}
+
+const EMOJI = { green: '🟩', yellow: '🟨', red: '🟥' };
+const grid = (history) => history.map((h) => h.feedback.map((f) => EMOJI[f]).join('')).join('\n');
+
+/** An entry row with live equation checking (used when setting equations). */
+function equationEntry(board, value, slots, { locked = false, okText = 'Looks good!' } = {}) {
+  board.textContent = '';
+  const check = value.length === slots ? validateEquation(value, slots) : null;
+  board.append(tilesRow({
+    text: value, slots, cursor: !locked, cls: 'active' + (locked ? ' ok' : check ? (check.ok ? ' ok' : ' bad') : ''),
+  }));
+  const hint = el('p', 'hint');
+  if (locked) { hint.textContent = 'Locked in'; hint.classList.add('ok'); }
+  else if (check) { hint.textContent = check.ok ? okText : check.error; hint.classList.add(check.ok ? 'ok' : 'bad'); }
+  else hint.textContent = `Fill all ${slots} boxes with a true equation`;
+  board.append(hint);
+}
+
+function slotTabs(container, slotsList, selected, onPick, { allLabel = null } = {}) {
+  container.textContent = '';
+  const opts = allLabel ? [0, ...slotsList] : slotsList;
+  for (const s of opts) {
+    const b = el('button', '', s === 0 ? allLabel : `${s} boxes`);
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(s === selected));
+    b.onclick = () => {
+      for (const x of container.children) x.setAttribute('aria-selected', 'false');
+      b.setAttribute('aria-selected', 'true');
+      onPick(s);
+    };
+    container.append(b);
+  }
 }
 
 // ---------- keypad + keyboard ----------
@@ -95,10 +127,11 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '+', '-', '*', '
 
 function buildKeypad() {
   const kp = $('keypad');
+  const names = { '*': 'multiply', '/': 'divide', '-': 'minus', '+': 'plus', '^': 'power', '=': 'equals' };
   for (const k of KEYS) {
     const b = el('button', '', displaySymbol(k));
     b.dataset.key = k;
-    b.setAttribute('aria-label', { '*': 'multiply', '/': 'divide', '-': 'minus', '+': 'plus', '^': 'power', '=': 'equals' }[k] ?? k);
+    b.setAttribute('aria-label', names[k] ?? k);
     kp.append(b);
   }
   const del = el('button', 'wide', '⌫ Delete');
@@ -127,7 +160,7 @@ function setKeyColours(statuses) {
 }
 
 function press(key) {
-  if (!input || input.locked) return;
+  if (!input) return;
   if (key === 'Enter') return input.onEnter();
   if (key === 'Backspace') input.value = input.value.slice(0, -1);
   else {
@@ -149,164 +182,476 @@ document.addEventListener('keydown', (e) => {
 });
 
 // =====================================================================
-// SOLO
+// ROUTING
 // =====================================================================
-let soloSlots = store.get('soloSlots', DEFAULT_SLOTS);
-let solo = null; // { sessionId, puzzleId, number, slots, history, done }
-const solvedLocal = () => store.get('solved', {});
-
-function buildSlotTabs() {
-  const tabs = $('slot-tabs');
-  for (let s = MIN_SLOTS; s <= MAX_SLOTS; s++) {
-    const b = el('button', '', `${s} boxes`);
-    b.setAttribute('role', 'tab');
-    b.dataset.slots = s;
-    b.onclick = () => { soloSlots = s; store.set('soloSlots', s); loadPuzzleList(); };
-    tabs.append(b);
-  }
+let currentView = null;
+function show(view, section) {
+  currentView = view;
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'view-' + view;
+  for (const a of document.querySelectorAll('.menu a')) a.classList.toggle('current', a.dataset.section === section);
+  setInput(null);
+  window.scrollTo(0, 0);
 }
 
-async function loadPuzzleList() {
-  for (const b of $('slot-tabs').children) b.setAttribute('aria-selected', String(Number(b.dataset.slots) === soloSlots));
-  const grid = $('puzzle-grid');
-  grid.textContent = 'Loading…';
-  try {
-    const list = await api(`/api/puzzles?slots=${soloSlots}`);
-    const mine = solvedLocal();
-    grid.textContent = '';
-    for (const p of list) {
-      const b = el('button', 'puzzle' + (mine[p.id] ? ' done' : ''));
-      b.append(el('b', '', `#${p.number}`));
-      b.append(el('small', '', mine[p.id] ? `You: ${mine[p.id]} guesses` : 'Unsolved'));
-      b.append(el('small', '', p.best ? `Best: ${p.best} · ${p.solves} solved` : 'No solves yet'));
-      b.onclick = () => startSolo({ puzzleId: p.id });
-      grid.append(b);
-    }
-  } catch (e) {
-    grid.textContent = e.message;
-  }
+function navigate(path) {
+  if (path !== location.pathname + location.search) history.pushState(null, '', path);
+  route();
 }
 
-async function startSolo(req) {
+function route() {
+  const path = location.pathname;
+  const params = new URLSearchParams(location.search);
+  if (room && creds && currentView === 'room' && !path.startsWith('/head-to-head')) leaveRoom({ quiet: true });
+
+  const custom = path.match(/^\/p\/([a-z0-9]{6})$/);
+  if (custom) return openGame({ puzzleId: 'c-' + custom[1] }, 'set');
+  if (path === '/solo') return openSoloList();
+  if (path === '/set') return openSet();
+  if (path === '/head-to-head') {
+    const code = params.get('room')?.toUpperCase();
+    if (creds && (!code || code === creds.code)) { show('room', 'h2h'); connect(); return; }
+    return openH2H(code);
+  }
+  return openDaily();
+}
+
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-link]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  if (currentView === 'room' && room?.phase === 'play' && !confirm('Leave this game? Your opponent will be left waiting.')) return;
+  navigate(a.getAttribute('href'));
+});
+window.addEventListener('popstate', route);
+
+// =====================================================================
+// ONE-PLAYER GAMES (daily, solo bank, player-set)
+// =====================================================================
+let game = null;
+
+function gameTitle(g) {
+  if (g.kind === 'daily') return [`Daily #${g.number}`, new Date(g.date + 'T00:00:00Z').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })];
+  if (g.kind === 'custom') return [`Puzzle by ${g.setter}`, `${g.slots} boxes · player-set puzzle`];
+  return [`Puzzle #${g.number}`, `${g.slots} boxes · solo`];
+}
+
+async function openGame(req, section) {
+  show('game', section);
+  $('game-title').textContent = 'Loading…';
+  $('game-subtitle').textContent = '';
+  $('game-board').textContent = '';
+  $('game-done').hidden = true;
+  $('game-giveup').hidden = true;
   try {
     const s = await api('/api/solo/start', { ...req, playerId: playerId() });
-    solo = { ...s, history: [], done: false, lastRevealed: 0 };
-    $('solo-title').textContent = `Puzzle #${s.number} · ${s.slots} boxes` + (s.ranked ? '' : ' · practice');
-    if (!s.ranked) toast("You've seen this answer before, so this game won't go on the leaderboard");
-    $('solo-done').hidden = true;
-    $('solo-giveup').hidden = false;
-    document.documentElement.style.setProperty('--slots', s.slots);
-    go('solo-game');
-    setInput({ slots: s.slots, value: '', onChange: renderSolo, onEnter: soloGuess });
-    renderSolo();
+    if (currentView !== 'game') return;
+    game = { ...s, done: false, busy: false, lastRevealed: s.history.length };
+    const [title, sub] = gameTitle(game);
+    $('game-title').textContent = title;
+    $('game-subtitle').textContent = sub + (game.ranked ? '' : ' · practice');
+    $('game-giveup').hidden = false;
+    document.documentElement.style.setProperty('--slots', game.slots);
+    setInput({ slots: game.slots, value: '', onChange: renderGame, onEnter: submitGuess });
+    renderGame();
+    if (!game.ranked && game.kind === 'custom' && store.get('myPuzzles', []).includes(game.puzzleId)) toast("It's your puzzle, so this is just practice");
+    else if (!game.ranked) toast("You've seen this answer before, so this game is just practice");
   } catch (e) {
-    toast(e.message);
+    $('game-title').textContent = 'Puzzle not found';
+    $('game-subtitle').textContent = e.message;
   }
 }
 
-function renderSolo() {
-  const board = $('solo-board');
+function renderGame() {
+  const board = $('game-board');
   board.textContent = '';
-  solo.history.forEach((h, i) => board.append(tilesRow({
-    text: h.guess, slots: solo.slots, feedback: h.feedback, num: i + 1, reveal: i >= solo.lastRevealed,
+  game.history.forEach((h, i) => board.append(tilesRow({
+    text: h.guess, slots: game.slots, feedback: h.feedback, num: i + 1, reveal: i >= game.lastRevealed,
   })));
-  solo.lastRevealed = solo.history.length;
-  if (!solo.done) {
-    board.append(tilesRow({ text: input.value, slots: solo.slots, cursor: true, cls: 'active', num: solo.history.length + 1 }));
+  game.lastRevealed = game.history.length;
+  if (!game.done) {
+    board.append(tilesRow({ text: input?.value ?? '', slots: game.slots, cursor: true, cls: 'active', num: game.history.length + 1 }));
+    setKeyColours(keyStatuses(game.history));
   }
-  setKeyColours(keyStatuses(solo.history));
 }
 
-async function soloGuess() {
-  if (solo.busy) return;
-  if (input.value.length !== solo.slots) { shake($('solo-board')); return toast(`Fill all ${solo.slots} boxes`); }
+async function submitGuess() {
+  if (game.busy) return;
+  if (input.value.length !== game.slots) { shake($('game-board')); return toast(`Fill all ${game.slots} boxes`); }
   const guess = input.value;
   // Clear straight away so the next guess can be typed while this one is checked.
-  solo.busy = true;
+  game.busy = true;
   input.value = '';
   try {
-    const r = await api('/api/solo/guess', { sessionId: solo.sessionId, guess });
-    solo.history.push({ guess, feedback: r.feedback });
-    if (r.solved) {
-      solo.done = true;
-      const mine = solvedLocal();
-      if (!mine[solo.puzzleId] || r.guesses < mine[solo.puzzleId]) { mine[solo.puzzleId] = r.guesses; store.set('solved', mine); }
-      renderSolo();
-      showSoloDone({ solved: true, ranked: r.ranked, answer: r.answer, guesses: r.guesses, ms: r.ms, leaderboard: r.leaderboard });
-    } else {
-      renderSolo();
-    }
+    const r = await api('/api/solo/guess', { sessionId: game.sessionId, guess });
+    game.history.push({ guess, feedback: r.feedback });
+    if (r.solved) finishGame({ solved: true, ...r });
+    else renderGame();
   } catch (e) {
     if (!input.value) input.value = guess;
-    renderSolo();
+    renderGame();
     toast(e.message);
   } finally {
-    solo.busy = false;
+    game.busy = false;
   }
 }
 
-function showSoloDone({ solved, ranked = false, answer, guesses, ms, leaderboard }) {
+$('game-giveup').onclick = async () => {
+  if (!game || game.done || !confirm('Give up and see the answer?')) return;
+  try {
+    finishGame({ solved: false, ...(await api('/api/solo/giveup', { sessionId: game.sessionId })) });
+  } catch (e) { toast(e.message); }
+};
+
+function finishGame(r) {
+  game.done = true;
   setInput(null);
-  $('solo-giveup').hidden = true;
-  $('solo-done').hidden = false;
-  $('solo-done-title').textContent = solved
-    ? `Solved in ${guesses} ${guesses === 1 ? 'guess' : 'guesses'} (${fmtTime(ms)})`
+  renderGame();
+  $('game-giveup').hidden = true;
+  const result = {
+    puzzleId: game.puzzleId, kind: game.kind, date: game.date, number: game.number, slots: game.slots, setter: game.setter,
+    sessionId: game.sessionId, solved: r.solved, ranked: r.ranked, guesses: game.history.length, ms: r.ms,
+    answer: r.answer, history: game.history, submitted: false,
+  };
+  if (game.kind === 'daily') { store.set('daily', result); recordDailyStats(result); }
+  if (game.kind === 'bank' && r.solved) {
+    const mine = store.get('solved', {});
+    if (!mine[game.puzzleId] || result.guesses < mine[game.puzzleId]) { mine[game.puzzleId] = result.guesses; store.set('solved', mine); }
+  }
+  showDone(result, r.leaderboard, r.puzzle);
+}
+
+let shownResult = null; // the finished game on screen, for the share button
+
+function showDone(result, leaderboard, puzzleInfo) {
+  const g = result;
+  shownResult = result;
+  $('game-done').hidden = false;
+  $('done-title').textContent = g.solved
+    ? `Solved in ${guesses(g.guesses)} (${fmtTime(g.ms)})`
     : 'The equation was';
-  $('solo-answer').textContent = [...answer].map(displaySymbol).join('');
-  $('solo-submit').hidden = !(solved && ranked);
-  $('solo-name').value = playerName() === 'Player' ? '' : playerName();
-  $('solo-rank').textContent = solved && !ranked ? "Practice game: you'd seen this answer before, so it isn't on the leaderboard." : '';
-  renderLeaderboard(leaderboard);
-  $('solo-done').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('done-answer').textContent = pretty(g.answer);
+
+  let note = '';
+  if (!g.ranked) note = g.kind === 'custom' && store.get('myPuzzles', []).includes(g.puzzleId)
+    ? "This is your own puzzle, so it doesn't count." : 'Practice game: you had already seen this answer, so it isn\'t on the leaderboard.';
+  if (puzzleInfo) {
+    note += (note ? ' ' : '') + (puzzleInfo.difficulty != null
+      ? `So far players need an average of ${puzzleInfo.difficulty} ${puzzleInfo.difficulty === 1 ? 'guess' : 'guesses'} (${puzzleInfo.solves} of ${puzzleInfo.plays} solved it).`
+      : 'Nobody else has finished this one yet.');
+  }
+  $('done-note').textContent = note;
+
+  $('submit-score').hidden = !(g.solved && g.ranked && !g.submitted);
+  $('score-name').value = savedName();
+  $('done-rank').textContent = '';
+  renderLeaderboard(leaderboard ?? []);
+
+  // Daily extras: stats and countdown.
+  $('daily-stats').hidden = g.kind !== 'daily';
+  $('next-daily').textContent = '';
+  if (g.kind === 'daily') { renderDailyStats(); startCountdown(); }
+
+  const actions = $('done-actions');
+  actions.textContent = '';
+  const link = (text, href, primary) => {
+    const a = el('a', 'button' + (primary ? ' primary' : ''), text);
+    a.href = href; a.dataset.link = '';
+    return a;
+  };
+  if (g.kind === 'daily') actions.append(link('Try a solo puzzle', '/solo', false), link('Challenge a friend', '/head-to-head', false));
+  if (g.kind === 'bank') {
+    const next = el('button', 'primary', 'Next puzzle');
+    next.onclick = () => nextBankPuzzle(g);
+    actions.append(next, link('All puzzles', '/solo'));
+  }
+  if (g.kind === 'custom') actions.append(link('More player puzzles', '/set', true), link('Set your own', '/set'));
 }
 
 function renderLeaderboard(entries, highlightRank = 0) {
-  const ol = $('solo-leaderboard');
+  const ol = $('leaderboard');
   ol.textContent = '';
-  if (!entries.length) ol.append(el('li', 'empty', 'No one has solved this yet. Be the first!'));
+  if (!entries.length) ol.append(el('li', 'empty', 'No one is on the leaderboard yet. Be the first!'));
   entries.forEach((e, i) => {
     const li = el('li', i + 1 === highlightRank ? 'me' : '');
-    li.append(el('span', 'rank', `${i + 1}.`), el('span', 'who', e.name), el('span', 'muted', `${e.guesses} guesses · ${fmtTime(e.ms)}`));
+    li.append(el('span', 'rank', `${i + 1}.`), el('span', 'who', e.name), el('span', 'muted', `${guesses(e.guesses)} · ${fmtTime(e.ms)}`));
     ol.append(li);
   });
 }
 
-$('solo-submit').addEventListener('submit', async (e) => {
+$('submit-score').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const name = $('solo-name').value.trim();
-  if (name) { $('name').value = name; store.set('name', name); }
+  const name = $('score-name').value.trim();
+  saveName(name);
+  const sessionId = game?.sessionId ?? store.get('daily')?.sessionId;
   try {
-    const r = await api('/api/solo/submit', { sessionId: solo.sessionId, name });
-    $('solo-submit').hidden = true;
-    $('solo-rank').textContent = r.rank <= r.leaderboard.length ? `You're #${r.rank} on this puzzle!` : `You're #${r.rank} on this puzzle.`;
+    const r = await api('/api/solo/submit', { sessionId, name });
+    $('submit-score').hidden = true;
+    $('done-rank').textContent = `You're #${r.rank} on this puzzle!`;
     renderLeaderboard(r.leaderboard, r.rank);
+    const d = store.get('daily');
+    if (d?.sessionId === sessionId) store.set('daily', { ...d, submitted: true });
   } catch (err) {
     toast(err.message);
   }
 });
 
-$('solo-giveup').onclick = async () => {
-  if (!solo || solo.done || !confirm('Give up and see the answer? This puzzle will not count for the leaderboard.')) return;
-  try {
-    const r = await api('/api/solo/giveup', { sessionId: solo.sessionId });
-    solo.done = true;
-    renderSolo();
-    showSoloDone({ solved: false, answer: r.answer, leaderboard: r.leaderboard });
-  } catch (e) {
-    toast(e.message);
-  }
+$('share').onclick = () => {
+  const d = shownResult;
+  if (!d) return;
+  const score = d.solved ? guesses(d.guesses) : 'gave up';
+  let head;
+  let url = location.origin + '/';
+  if (d.kind === 'daily') head = `Equative #${d.number}: ${score}`;
+  else if (d.kind === 'custom') {
+    head = d.solved ? `I cracked ${d.setter}'s Equative puzzle in ${score}. Can you?` : `${d.setter}'s Equative puzzle beat me. Can you crack it?`;
+    url = `${location.origin}/p/${d.puzzleId.slice(2)}`;
+  } else { head = `Equative solo puzzle ${d.slots}-${d.number}: ${score}`; url = location.origin + '/solo'; }
+  shareText(`${head}\n${grid(d.history)}`, url);
 };
 
-$('solo-random').onclick = () => startSolo({ slots: soloSlots });
-$('solo-next').onclick = async () => {
-  const list = await api(`/api/puzzles?slots=${solo.slots}`).catch(() => []);
-  const mine = solvedLocal();
-  const next = list.find((p) => p.number > solo.number && !mine[p.id]) ?? list.find((p) => !mine[p.id]);
-  startSolo(next ? { puzzleId: next.id } : { slots: solo.slots });
-};
+
+async function nextBankPuzzle(g) {
+  const list = await api(`/api/puzzles?slots=${g.slots}`).catch(() => []);
+  const mine = store.get('solved', {});
+  const next = list.find((p) => p.number > g.number && !mine[p.id]) ?? list.find((p) => !mine[p.id]);
+  openGame(next ? { puzzleId: next.id } : { slots: g.slots }, 'solo');
+}
+
+// ---------- daily ----------
+let countdownTimer = null;
+let dailyNextAt = 0;
+
+async function openDaily() {
+  show('game', 'daily');
+  $('game-title').textContent = 'Loading…';
+  $('game-subtitle').textContent = '';
+  $('game-board').textContent = '';
+  $('game-done').hidden = true;
+  $('game-giveup').hidden = true;
+  try {
+    const info = await api('/api/daily');
+    dailyNextAt = Date.now() + info.nextInMs;
+    const done = store.get('daily');
+    if (done && done.puzzleId === info.id) return showDailyDone(done, info);
+    await openGame({ daily: true }, 'daily');
+    if (!store.get('seenHelp')) { store.set('seenHelp', true); $('help').showModal(); }
+  } catch (e) {
+    $('game-title').textContent = "Couldn't load today's puzzle";
+    $('game-subtitle').textContent = e.message;
+  }
+}
+
+async function showDailyDone(done, info) {
+  game = { ...done, done: true, lastRevealed: done.history.length };
+  const [title, sub] = gameTitle({ kind: 'daily', number: info.number, date: info.date });
+  $('game-title').textContent = title;
+  $('game-subtitle').textContent = sub;
+  document.documentElement.style.setProperty('--slots', done.slots);
+  renderGame();
+  const leaderboard = await api(`/api/leaderboard/${done.puzzleId}`).catch(() => []);
+  showDone(done, leaderboard);
+}
+
+function recordDailyStats(r) {
+  const s = store.get('dailyStats', { played: 0, solved: 0, streak: 0, best: 0, last: null, totalGuesses: 0 });
+  if (s.last === r.date) return;
+  const yesterday = new Date(Date.parse(r.date + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+  s.played++;
+  if (r.solved) {
+    s.solved++;
+    s.totalGuesses += r.guesses;
+    s.streak = s.last === yesterday && s.lastSolved ? s.streak + 1 : 1;
+  } else s.streak = 0;
+  s.best = Math.max(s.best, s.streak);
+  s.last = r.date;
+  s.lastSolved = r.solved;
+  store.set('dailyStats', s);
+}
+
+function renderDailyStats() {
+  const s = store.get('dailyStats');
+  const box = $('daily-stats');
+  box.textContent = '';
+  if (!s) return;
+  const stat = (n, label) => { const d = el('div', 'stat'); d.append(el('b', '', String(n)), el('span', '', label)); box.append(d); };
+  stat(s.played, 'Played');
+  stat(s.played ? Math.round((s.solved / s.played) * 100) + '%' : '–', 'Solved');
+  stat(s.solved ? (s.totalGuesses / s.solved).toFixed(1) : '–', 'Avg guesses');
+  stat(s.streak, 'Streak');
+  stat(s.best, 'Best streak');
+}
+
+function startCountdown() {
+  clearInterval(countdownTimer);
+  const tick = () => {
+    const ms = dailyNextAt - Date.now();
+    if (ms <= 0) { clearInterval(countdownTimer); $('next-daily').textContent = 'A new puzzle is ready. Refresh to play!'; return; }
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor(ms / 60000) % 60;
+    const s = Math.floor(ms / 1000) % 60;
+    $('next-daily').textContent = `Next daily puzzle in ${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+  };
+  tick();
+  countdownTimer = setInterval(tick, 1000);
+}
+
+// ---------- solo list ----------
+let soloSlots = store.get('soloSlots', 5);
+let soloSlotList = [];
+
+async function openSoloList() {
+  show('solo', 'solo');
+  if (!soloSlotList.includes(soloSlots)) soloSlots = soloSlotList[0] ?? 5;
+  slotTabs($('solo-tabs'), soloSlotList, soloSlots, (s) => { soloSlots = s; store.set('soloSlots', s); loadPuzzleList(); });
+  loadPuzzleList();
+}
+
+async function loadPuzzleList() {
+  const gridEl = $('puzzle-grid');
+  gridEl.textContent = 'Loading…';
+  try {
+    const list = await api(`/api/puzzles?slots=${soloSlots}`);
+    const mine = store.get('solved', {});
+    gridEl.textContent = '';
+    for (const p of list) {
+      const b = el('button', 'puzzle' + (mine[p.id] ? ' done' : ''));
+      b.append(el('b', '', `#${p.number}`));
+      b.append(el('small', '', mine[p.id] ? `You: ${guesses(mine[p.id])}` : 'Unsolved'));
+      b.append(el('small', '', p.best ? `Best: ${p.best} · ${p.solves} solved` : 'No solves yet'));
+      b.onclick = () => openGame({ puzzleId: p.id }, 'solo');
+      gridEl.append(b);
+    }
+  } catch (e) {
+    gridEl.textContent = e.message;
+  }
+}
+$('solo-random').onclick = () => openGame({ slots: soloSlots }, 'solo');
 
 // =====================================================================
-// TWO-PLAYER ROOMS
+// PUZZLE SETTING
+// =====================================================================
+let setSlots = store.get('setSlots', DEFAULT_SLOTS);
+const setInputState = { slots: setSlots, value: '', onChange: renderSetBoard, onEnter: publishPuzzle };
+let browseSort = 'hardest';
+let browseSlots = 0;
+const allSlots = Array.from({ length: MAX_SLOTS - MIN_SLOTS + 1 }, (_, i) => MIN_SLOTS + i);
+
+function openSet() {
+  show('set', 'set');
+  slotTabs($('set-tabs'), allSlots, setSlots, (s) => {
+    setSlots = s; store.set('setSlots', s);
+    setInputState.slots = s; setInputState.value = setInputState.value.slice(0, s);
+    $('set-created').hidden = true;
+    renderSetBoard();
+  });
+  slotTabs($('browse-tabs'), allSlots, browseSlots, (s) => { browseSlots = s; loadBrowse(); }, { allLabel: 'All sizes' });
+  $('setter-name').value = savedName();
+  setInputState.slots = setSlots;
+  document.documentElement.style.setProperty('--slots', setSlots);
+  setInput(setInputState);
+  renderSetBoard();
+  loadMyPuzzles();
+  loadBrowse();
+}
+
+function renderSetBoard() {
+  document.documentElement.style.setProperty('--slots', setInputState.slots);
+  equationEntry($('set-board'), setInputState.value, setInputState.slots, { okText: 'Looks good. Publish it!' });
+}
+
+async function publishPuzzle() {
+  const eq = setInputState.value;
+  const check = validateEquation(eq, setInputState.slots);
+  if (!check.ok) { shake($('set-board')); return toast(eq.length === setInputState.slots ? check.error : `Fill all ${setInputState.slots} boxes`); }
+  const setter = $('setter-name').value.trim();
+  if (!setter) { $('setter-name').focus(); return toast('Add your name so people know who set it'); }
+  saveName(setter);
+  try {
+    const p = await api('/api/custom/create', { equation: eq, setter, playerId: playerId() });
+    store.set('myPuzzles', [p.id, ...store.get('myPuzzles', [])]);
+    const answers = store.get('myAnswers', {});
+    answers[p.id] = eq; // only stored in your browser, so you can remember your own puzzles
+    store.set('myAnswers', answers);
+    $('set-link').value = `${location.origin}/p/${p.id.slice(2)}`;
+    $('set-created').hidden = false;
+    setInputState.value = '';
+    renderSetBoard();
+    loadMyPuzzles();
+  } catch (e) { toast(e.message); }
+}
+
+function puzzleRow(p, { mine = false } = {}) {
+  const row = el('a', 'prow');
+  row.href = `/p/${p.id.slice(2)}`;
+  row.dataset.link = '';
+  const left = el('div');
+  const answer = mine ? store.get('myAnswers', {})[p.id] : null;
+  left.append(el('b', '', mine ? (answer ? pretty(answer) : `${p.slots} boxes`) : `by ${p.setter}`));
+  left.append(el('small', 'muted', `${p.slots} boxes · set ${new Date(p.createdAt).toLocaleDateString()}`));
+  const right = el('div', 'pstats');
+  if (p.plays) {
+    right.append(el('b', '', p.difficulty.toFixed(1)));
+    right.append(el('small', 'muted', `avg guesses · ${p.solves}/${p.plays} solved`));
+  } else right.append(el('small', 'muted', 'Not played yet'));
+  row.append(left, right);
+  if (mine) {
+    const copy = el('button', 'ghost small', 'Copy link');
+    copy.onclick = async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const link = `${location.origin}/p/${p.id.slice(2)}`;
+      try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch { prompt('Copy this link:', link); }
+    };
+    row.append(copy);
+  }
+  return row;
+}
+
+async function loadMyPuzzles() {
+  const box = $('my-puzzles');
+  const ids = store.get('myPuzzles', []);
+  if (!ids.length) { box.textContent = ''; box.append(el('p', 'muted', "You haven't set any puzzles yet.")); return; }
+  try {
+    const list = await api('/api/custom/many', { ids });
+    box.textContent = '';
+    for (const p of list) box.append(puzzleRow(p, { mine: true }));
+  } catch (e) { box.textContent = e.message; }
+}
+
+async function loadBrowse() {
+  const box = $('browse-list');
+  box.textContent = 'Loading…';
+  $('browse-note').textContent = browseSort === 'hardest'
+    ? 'Ranked by the average number of guesses people needed. Giving up counts as 12. A puzzle needs 3 players before it is ranked.'
+    : 'The most recently set puzzles.';
+  try {
+    const list = await api(`/api/custom/${browseSort}${browseSlots ? `?slots=${browseSlots}` : ''}`);
+    box.textContent = '';
+    if (!list.length) box.append(el('p', 'muted', browseSort === 'hardest' ? 'No ranked puzzles yet. Play some of the newest ones!' : 'No puzzles yet. Set the first one!'));
+    list.forEach((p) => box.append(puzzleRow(p)));
+  } catch (e) { box.textContent = e.message; }
+}
+
+for (const b of document.querySelectorAll('.toggle button')) {
+  b.onclick = () => {
+    browseSort = b.dataset.sort;
+    for (const x of document.querySelectorAll('.toggle button')) x.setAttribute('aria-selected', String(x === b));
+    loadBrowse();
+  };
+}
+$('set-create').onclick = publishPuzzle;
+$('set-random').onclick = async () => {
+  try {
+    setInputState.value = (await api(`/api/random-equation?slots=${setInputState.slots}`)).equation;
+    renderSetBoard();
+  } catch (e) { toast(e.message); }
+};
+$('set-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('set-link').value); toast('Link copied'); } catch { $('set-link').select(); }
+};
+$('set-share').onclick = () => shareText(`Can you crack my Equative puzzle?`, $('set-link').value);
+
+// =====================================================================
+// HEAD TO HEAD
 // =====================================================================
 let ws = null;
 let room = null; // latest state from the server
@@ -320,6 +665,15 @@ let creds = roomStore.get(); // { code, token }
 let wantConnection = false;
 let shown = { you: 0, opp: 0 }; // history rows already revealed (for the flip animation)
 const queue = [];
+
+function openH2H(code) {
+  show('h2h', 'h2h');
+  $('name').value = savedName();
+  if (code) {
+    $('join-code').value = code;
+    toast(`Enter your name and press Join to play in room ${code}`);
+  }
+}
 
 function connect() {
   wantConnection = true;
@@ -347,8 +701,7 @@ function send(msg) {
   else { queue.push(msg); connect(); }
 }
 
-function leaveRoom() {
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'leave' }));
+function dropRoom() {
   wantConnection = false;
   creds = null;
   room = null;
@@ -356,8 +709,18 @@ function leaveRoom() {
   const old = ws;
   ws = null;
   old?.close();
-  history.replaceState(null, '', '/');
-  go('home');
+}
+
+function leaveRoom({ quiet = false } = {}) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'leave' }));
+  dropRoom();
+  if (!quiet) navigate('/head-to-head');
+}
+
+function roomEnded(message) {
+  dropRoom();
+  toast(message);
+  navigate('/head-to-head');
 }
 
 function onMessage(msg) {
@@ -366,40 +729,26 @@ function onMessage(msg) {
       creds = { code: msg.code, token: msg.token };
       roomStore.set(creds);
       shown = { you: 0, opp: 0 };
-      history.replaceState(null, '', `/?room=${msg.code}`);
       setupInput = null;
-      go('room');
+      guessInput = null;
+      history.replaceState(null, '', `/head-to-head?room=${msg.code}`);
+      show('room', 'h2h');
       break;
     case 'state': {
       const prev = room;
       room = msg.state;
       if (prev && prev.phase !== 'play' && room.phase === 'play') toast('Both equations locked in. Start guessing!');
       if (prev?.phase === 'over' && room.phase === 'setup') { shown = { you: 0, opp: 0 }; setupInput = null; }
-      if (currentView !== 'room') go('room');
+      if (currentView !== 'room') show('room', 'h2h');
       renderRoom();
       break;
     }
-    case 'resumeFailed':
-      creds = null;
-      roomStore.del();
-      wantConnection = false;
-      toast('That room has closed');
-      history.replaceState(null, '', '/');
-      go('home');
-      break;
-    case 'closed':
-      creds = null;
-      roomStore.del();
-      wantConnection = false;
-      room = null;
-      toast(msg.message);
-      history.replaceState(null, '', '/');
-      go('home');
-      break;
+    case 'resumeFailed': return roomEnded('That room has closed');
+    case 'closed': return roomEnded(msg.message);
     case 'kicked':
       wantConnection = false;
       toast(msg.message);
-      go('home');
+      navigate('/');
       break;
     case 'error':
       toast(msg.message);
@@ -421,9 +770,8 @@ function renderRoom() {
   document.documentElement.style.setProperty('--slots', s.slots);
   $('room-code').textContent = s.code;
 
-  // Status line
   let status = '';
-  if (!opp) status = `Share code ${s.code} with a friend. Waiting for them to join…`;
+  if (!opp) status = `Send code ${s.code} (or the link) to a friend. Waiting for them to join…`;
   else if (s.phase === 'setup') status = !opp.connected ? `${oppName} disconnected` : opp.ready ? `${oppName} is ready` : `${oppName} is choosing their equation…`;
   else if (s.phase === 'play') {
     status = `Round ${s.round}: ` + (s.you.submitted ? `waiting for ${oppName}…` : opp.submitted ? `${oppName} has guessed. Your turn!` : 'make your guess');
@@ -433,7 +781,6 @@ function renderRoom() {
 
   $('room-setup').hidden = s.phase !== 'setup';
   $('room-play').hidden = s.phase === 'setup';
-
   if (s.phase === 'setup') renderSetup();
   else renderDuel();
 }
@@ -445,17 +792,7 @@ function renderSetup() {
     setupInput = { slots: s.slots, value: s.you.secret ?? '', onChange: renderSetup, onEnter: lockSecret };
   }
   setInput(locked ? null : setupInput);
-  const board = $('setup-board');
-  board.textContent = '';
-  const v = locked ? s.you.secret : setupInput.value;
-  const check = v.length === s.slots ? validateEquation(v, s.slots) : null;
-  board.append(tilesRow({
-    text: v, slots: s.slots, cursor: !locked, cls: 'active' + (locked ? ' ok' : check ? (check.ok ? ' ok' : ' bad') : ''),
-  }));
-  const hint = el('p', 'hint');
-  if (locked) { hint.textContent = 'Locked in'; hint.classList.add('ok'); }
-  else if (check) { hint.textContent = check.ok ? 'Looks good. Lock it in!' : check.error; hint.classList.add(check.ok ? 'ok' : 'bad'); }
-  board.append(hint);
+  equationEntry($('setup-board'), locked ? s.you.secret : setupInput.value, s.slots, { locked, okText: 'Looks good. Lock it in!' });
   $('setup-lock').hidden = locked;
   $('setup-random').hidden = locked;
   $('setup-change').hidden = !locked;
@@ -473,11 +810,10 @@ function renderDuel() {
   const oppName = opp?.name ?? 'Opponent';
   $('you-vs').textContent = `at ${oppName}'s equation`;
   $('opp-title').textContent = oppName;
-  $('my-secret').textContent = [...(s.you.secret ?? '')].map(displaySymbol).join('');
+  $('my-secret').textContent = pretty(s.you.secret ?? '');
 
-  // My guesses
   const canGuess = s.phase === 'play' && !s.you.submitted;
-  if (!guessInput || guessInput.slots !== s.slots) guessInput = { slots: s.slots, value: '', onChange: renderDuel, onEnter: submitGuess };
+  if (!guessInput || guessInput.slots !== s.slots) guessInput = { slots: s.slots, value: '', onChange: renderDuel, onEnter: submitRoomGuess };
   setInput(canGuess ? guessInput : null);
   if (canGuess) setKeyColours(keyStatuses(s.you.history));
 
@@ -493,7 +829,6 @@ function renderDuel() {
     }
   }
 
-  // Their guesses at my equation
   const theirs = $('opp-board');
   theirs.textContent = '';
   (opp?.history ?? []).forEach((h, i) => theirs.append(tilesRow({ text: h.guess, slots: s.slots, feedback: h.feedback, num: i + 1, reveal: i >= shown.opp })));
@@ -503,19 +838,18 @@ function renderDuel() {
   }
   shown = { you: s.you.history.length, opp: opp?.history.length ?? 0 };
 
-  // Game over
   const over = s.phase === 'over';
   $('room-over').hidden = !over;
   if (over) {
     $('over-title').textContent = { win: '🏆 You win!', lose: `${oppName} wins`, draw: 'Draw!' }[s.result];
-    $('over-answer').textContent = [...(opp?.secret ?? '')].map(displaySymbol).join('');
+    $('over-answer').textContent = pretty(opp?.secret ?? '');
     const rb = $('rematch');
     rb.disabled = s.you.rematch || !opp;
     rb.textContent = s.you.rematch ? `Waiting for ${oppName}…` : opp?.rematch ? `${oppName} wants a rematch. Accept` : 'Rematch';
   }
 }
 
-function submitGuess() {
+function submitRoomGuess() {
   if (guessInput.value.length !== room.slots) { shake($('you-board')); return toast(`Fill all ${room.slots} boxes`); }
   send({ type: 'guess', guess: guessInput.value });
   guessInput.value = '';
@@ -525,8 +859,7 @@ $('setup-lock').onclick = lockSecret;
 $('setup-change').onclick = () => send({ type: 'unlockSecret' });
 $('setup-random').onclick = async () => {
   try {
-    const { equation } = await api(`/api/random-equation?slots=${room.slots}`);
-    setupInput.value = equation;
+    setupInput.value = (await api(`/api/random-equation?slots=${room.slots}`)).equation;
     renderSetup();
   } catch (e) { toast(e.message); }
 };
@@ -536,64 +869,41 @@ $('room-leave').onclick = () => {
   leaveRoom();
 };
 $('room-copy').onclick = async () => {
-  const link = `${location.origin}/?room=${room.code}`;
+  const link = `${location.origin}/head-to-head?room=${room.code}`;
   try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch { prompt('Copy this link:', link); }
 };
 
+const h2hName = () => { const n = $('name').value.trim(); saveName(n); return n || 'Player'; };
 $('create-room').onclick = () => {
-  saveName();
-  if (creds) leaveRoom();
-  send({ type: 'create', name: playerName(), slots: Number($('create-slots').value) });
+  if (creds) leaveRoom({ quiet: true });
+  send({ type: 'create', name: h2hName(), slots: Number($('create-slots').value) });
 };
 $('join-room').onclick = () => {
   const code = $('join-code').value.trim().toUpperCase();
   if (code.length !== 4) return toast('Enter the 4-letter room code');
-  saveName();
-  if (creds) leaveRoom();
-  send({ type: 'join', code, name: playerName() });
+  if (creds) leaveRoom({ quiet: true });
+  send({ type: 'join', code, name: h2hName() });
 };
 $('join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('join-room').click(); });
 
 // =====================================================================
 // startup
 // =====================================================================
-function saveName() { store.set('name', $('name').value.trim()); }
-
-function init() {
+async function init() {
   buildKeypad();
-  buildSlotTabs();
   for (let s = MIN_SLOTS; s <= MAX_SLOTS; s++) {
     const o = el('option', '', String(s));
     o.value = s;
     if (s === DEFAULT_SLOTS) o.selected = true;
     $('create-slots').append(o);
   }
-  $('name').value = store.get('name', '');
-  $('name').addEventListener('change', saveName);
-
-  document.addEventListener('click', (e) => {
-    const nav = e.target.closest('[data-nav]');
-    if (!nav) return;
-    if (currentView === 'room' && creds) {
-      if (room?.phase === 'play' && !confirm('Leave this game?')) return;
-      leaveRoom();
-    }
-    go(nav.dataset.nav);
-  });
   $('help-btn').onclick = () => $('help').showModal();
+  try { soloSlotList = (await api('/api/config')).soloSlots; } catch { soloSlotList = [5, 6, 7, 8, 10, 11, 12]; }
 
-  const codeParam = new URLSearchParams(location.search).get('room')?.toUpperCase();
-  if (creds && (!codeParam || codeParam === creds.code)) {
-    connect(); // resume the room we were in
-  } else {
-    if (creds) { creds = null; roomStore.del(); }
-    go('home');
-    if (codeParam) {
-      $('join-code').value = codeParam;
-      toast(`Enter your name and press Join to play in room ${codeParam}`);
-    }
-    if (!store.get('seenHelp')) { store.set('seenHelp', true); $('help').showModal(); }
-  }
+  // Old two-player links used /?room=CODE.
+  const legacyRoom = location.pathname === '/' && new URLSearchParams(location.search).get('room');
+  if (legacyRoom) history.replaceState(null, '', `/head-to-head?room=${legacyRoom}`);
+  route();
 }
 
 init();

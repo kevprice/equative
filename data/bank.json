@@ -722,724 +722,544 @@
       "equation": "80-43=37"
     },
     {
-      "id": "9-1",
-      "slots": 9,
-      "number": 1,
-      "equation": "372-8=364"
-    },
-    {
-      "id": "9-2",
-      "slots": 9,
-      "number": 2,
-      "equation": "9+4-7=9-3"
-    },
-    {
-      "id": "9-3",
-      "slots": 9,
-      "number": 3,
-      "equation": "78/6+1=14"
-    },
-    {
-      "id": "9-4",
-      "slots": 9,
-      "number": 4,
-      "equation": "846-9=837"
-    },
-    {
-      "id": "9-5",
-      "slots": 9,
-      "number": 5,
-      "equation": "4+3+8/4=9"
-    },
-    {
-      "id": "9-6",
-      "slots": 9,
-      "number": 6,
-      "equation": "50*2=8+92"
-    },
-    {
-      "id": "9-7",
-      "slots": 9,
-      "number": 7,
-      "equation": "169-74=95"
-    },
-    {
-      "id": "9-8",
-      "slots": 9,
-      "number": 8,
-      "equation": "565+6=571"
-    },
-    {
-      "id": "9-9",
-      "slots": 9,
-      "number": 9,
-      "equation": "6*2+18=30"
-    },
-    {
-      "id": "9-10",
-      "slots": 9,
-      "number": 10,
-      "equation": "65+60=125"
-    },
-    {
-      "id": "9-11",
-      "slots": 9,
-      "number": 11,
-      "equation": "7-9+8-6=0"
-    },
-    {
-      "id": "9-12",
-      "slots": 9,
-      "number": 12,
-      "equation": "3+91-7=87"
-    },
-    {
-      "id": "9-13",
-      "slots": 9,
-      "number": 13,
-      "equation": "2+295=297"
-    },
-    {
-      "id": "9-14",
-      "slots": 9,
-      "number": 14,
-      "equation": "733+6=739"
-    },
-    {
-      "id": "9-15",
-      "slots": 9,
-      "number": 15,
-      "equation": "84/2+2=44"
-    },
-    {
-      "id": "9-16",
-      "slots": 9,
-      "number": 16,
-      "equation": "36/36=7-6"
-    },
-    {
-      "id": "9-17",
-      "slots": 9,
-      "number": 17,
-      "equation": "5+307=312"
-    },
-    {
-      "id": "9-18",
-      "slots": 9,
-      "number": 18,
-      "equation": "963+5=968"
-    },
-    {
-      "id": "9-19",
-      "slots": 9,
-      "number": 19,
-      "equation": "9+51+9=69"
-    },
-    {
-      "id": "9-20",
-      "slots": 9,
-      "number": 20,
-      "equation": "194*4=776"
-    },
-    {
-      "id": "9-21",
-      "slots": 9,
-      "number": 21,
-      "equation": "457+7=464"
-    },
-    {
-      "id": "9-22",
-      "slots": 9,
-      "number": 22,
-      "equation": "9-4+48=53"
-    },
-    {
-      "id": "9-23",
-      "slots": 9,
-      "number": 23,
-      "equation": "9+54-9=54"
-    },
-    {
-      "id": "9-24",
-      "slots": 9,
-      "number": 24,
-      "equation": "8+3=34-23"
-    },
-    {
-      "id": "9-25",
-      "slots": 9,
-      "number": 25,
-      "equation": "18+4+6=28"
-    },
-    {
-      "id": "9-26",
-      "slots": 9,
-      "number": 26,
-      "equation": "50+5-46=9"
-    },
-    {
-      "id": "9-27",
-      "slots": 9,
-      "number": 27,
-      "equation": "3+669=672"
-    },
-    {
-      "id": "9-28",
-      "slots": 9,
-      "number": 28,
-      "equation": "7^3-2=341"
-    },
-    {
-      "id": "9-29",
-      "slots": 9,
-      "number": 29,
-      "equation": "8-9+84=83"
-    },
-    {
-      "id": "9-30",
-      "slots": 9,
-      "number": 30,
-      "equation": "7+51=5+53"
-    },
-    {
       "id": "10-1",
       "slots": 10,
       "number": 1,
-      "equation": "9*236=2124"
+      "equation": "317-93=224"
     },
     {
       "id": "10-2",
       "slots": 10,
       "number": 2,
-      "equation": "383+73=456"
+      "equation": "3*97-4=287"
     },
     {
       "id": "10-3",
       "slots": 10,
       "number": 3,
-      "equation": "12+810=822"
+      "equation": "4816/8=602"
     },
     {
       "id": "10-4",
       "slots": 10,
       "number": 4,
-      "equation": "6*244=1464"
+      "equation": "149+12=161"
     },
     {
       "id": "10-5",
       "slots": 10,
       "number": 5,
-      "equation": "9*73-4=653"
+      "equation": "9+4*8-2=39"
     },
     {
       "id": "10-6",
       "slots": 10,
       "number": 6,
-      "equation": "91+421=512"
+      "equation": "139*9=1251"
     },
     {
       "id": "10-7",
       "slots": 10,
       "number": 7,
-      "equation": "266-62=204"
+      "equation": "230+42=272"
     },
     {
       "id": "10-8",
       "slots": 10,
       "number": 8,
-      "equation": "2*592=1184"
+      "equation": "9+9-6+7=19"
     },
     {
       "id": "10-9",
       "slots": 10,
       "number": 9,
-      "equation": "4+81=46+39"
+      "equation": "19*87=1653"
     },
     {
       "id": "10-10",
       "slots": 10,
       "number": 10,
-      "equation": "672-645=27"
+      "equation": "4+4*7-2=30"
     },
     {
       "id": "10-11",
       "slots": 10,
       "number": 11,
-      "equation": "48+46+5=99"
+      "equation": "262+35=297"
     },
     {
       "id": "10-12",
       "slots": 10,
       "number": 12,
-      "equation": "17*8=8+128"
+      "equation": "2+96*7=674"
     },
     {
       "id": "10-13",
       "slots": 10,
       "number": 13,
-      "equation": "67*21=1407"
+      "equation": "3+93=23+73"
     },
     {
       "id": "10-14",
       "slots": 10,
       "number": 14,
-      "equation": "5*46-4=226"
+      "equation": "76*42=3192"
     },
     {
       "id": "10-15",
       "slots": 10,
       "number": 15,
-      "equation": "547+12=559"
+      "equation": "63+443=506"
     },
     {
       "id": "10-16",
       "slots": 10,
       "number": 16,
-      "equation": "3+6*34=207"
+      "equation": "868+51=919"
     },
     {
       "id": "10-17",
       "slots": 10,
       "number": 17,
-      "equation": "887-62=825"
+      "equation": "614-45=569"
     },
     {
       "id": "10-18",
       "slots": 10,
       "number": 18,
-      "equation": "96*5/4=120"
+      "equation": "72*18=1296"
     },
     {
       "id": "10-19",
       "slots": 10,
       "number": 19,
-      "equation": "6*40+8=248"
+      "equation": "28+650=678"
     },
     {
       "id": "10-20",
       "slots": 10,
       "number": 20,
-      "equation": "9*99-4=887"
+      "equation": "76/4*7=133"
     },
     {
       "id": "10-21",
       "slots": 10,
       "number": 21,
-      "equation": "48+859=907"
+      "equation": "7/3*9+3=24"
     },
     {
       "id": "10-22",
       "slots": 10,
       "number": 22,
-      "equation": "95+357=452"
+      "equation": "30+466=496"
     },
     {
       "id": "10-23",
       "slots": 10,
       "number": 23,
-      "equation": "6*7-3-6=33"
+      "equation": "2*6*2-8=16"
     },
     {
       "id": "10-24",
       "slots": 10,
       "number": 24,
-      "equation": "245+79=324"
+      "equation": "648-54=594"
     },
     {
       "id": "10-25",
       "slots": 10,
       "number": 25,
-      "equation": "6+5+93=104"
+      "equation": "66*49=3234"
     },
     {
       "id": "10-26",
       "slots": 10,
       "number": 26,
-      "equation": "62+7=53+16"
+      "equation": "729+63=792"
     },
     {
       "id": "10-27",
       "slots": 10,
       "number": 27,
-      "equation": "57+766=823"
+      "equation": "4*3/4*7=21"
     },
     {
       "id": "10-28",
       "slots": 10,
       "number": 28,
-      "equation": "5*4*36=720"
+      "equation": "332-34=298"
     },
     {
       "id": "10-29",
       "slots": 10,
       "number": 29,
-      "equation": "584+73=657"
+      "equation": "97+618=715"
     },
     {
       "id": "10-30",
       "slots": 10,
       "number": 30,
-      "equation": "448-48=400"
+      "equation": "9*236=2124"
     },
     {
       "id": "11-1",
       "slots": 11,
       "number": 1,
-      "equation": "7728/4=1932"
+      "equation": "8+46-2-3=49"
     },
     {
       "id": "11-2",
       "slots": 11,
       "number": 2,
-      "equation": "48-7+74=115"
+      "equation": "20*48/32=30"
     },
     {
       "id": "11-3",
       "slots": 11,
       "number": 3,
-      "equation": "2+835-5=832"
+      "equation": "7*2*7*9=882"
     },
     {
       "id": "11-4",
       "slots": 11,
       "number": 4,
-      "equation": "9-7+65+7=74"
+      "equation": "6*54+64=388"
     },
     {
       "id": "11-5",
       "slots": 11,
       "number": 5,
-      "equation": "4+2*8+12=32"
+      "equation": "45*2+91=181"
     },
     {
       "id": "11-6",
       "slots": 11,
       "number": 6,
-      "equation": "2+7889=7891"
+      "equation": "7-9+68-6=60"
     },
     {
       "id": "11-7",
       "slots": 11,
       "number": 7,
-      "equation": "210+593=803"
+      "equation": "287+250=537"
     },
     {
       "id": "11-8",
       "slots": 11,
       "number": 8,
-      "equation": "878-317=561"
+      "equation": "89+14*2=117"
     },
     {
       "id": "11-9",
       "slots": 11,
       "number": 9,
-      "equation": "540-6+5=539"
+      "equation": "520+4*9=556"
     },
     {
       "id": "11-10",
       "slots": 11,
       "number": 10,
-      "equation": "7+3425=3432"
+      "equation": "724+3+7=734"
     },
     {
       "id": "11-11",
       "slots": 11,
       "number": 11,
-      "equation": "485+3-4=484"
+      "equation": "502+457=959"
     },
     {
       "id": "11-12",
       "slots": 11,
       "number": 12,
-      "equation": "19*472=8968"
+      "equation": "13+47=23+37"
     },
     {
       "id": "11-13",
       "slots": 11,
       "number": 13,
-      "equation": "45+8*5^0=53"
+      "equation": "24*12=9+279"
     },
     {
       "id": "11-14",
       "slots": 11,
       "number": 14,
-      "equation": "21-7+1=75/5"
+      "equation": "5*8*92=3680"
     },
     {
       "id": "11-15",
       "slots": 11,
       "number": 15,
-      "equation": "815+7=4+818"
+      "equation": "6^2*5+2=182"
     },
     {
       "id": "11-16",
       "slots": 11,
       "number": 16,
-      "equation": "994-214=780"
+      "equation": "98+907=1005"
     },
     {
       "id": "11-17",
       "slots": 11,
       "number": 17,
-      "equation": "64+3+89=156"
+      "equation": "171*29=4959"
     },
     {
       "id": "11-18",
       "slots": 11,
       "number": 18,
-      "equation": "9*49*6=2646"
+      "equation": "5343-2=5341"
     },
     {
       "id": "11-19",
       "slots": 11,
       "number": 19,
-      "equation": "75-73/73=74"
+      "equation": "2-4+2^7=126"
     },
     {
       "id": "11-20",
       "slots": 11,
       "number": 20,
-      "equation": "66+9*53=543"
+      "equation": "2+66-3-8=57"
     },
     {
       "id": "11-21",
       "slots": 11,
       "number": 21,
-      "equation": "8*4+72=2*52"
+      "equation": "990+43=1033"
     },
     {
       "id": "11-22",
       "slots": 11,
       "number": 22,
-      "equation": "3592+6=3598"
+      "equation": "72/4+7*3=39"
     },
     {
       "id": "11-23",
       "slots": 11,
       "number": 23,
-      "equation": "366+252=618"
+      "equation": "333+416=749"
     },
     {
       "id": "11-24",
       "slots": 11,
       "number": 24,
-      "equation": "6-5-2+73=72"
+      "equation": "48-7+74=115"
     },
     {
       "id": "11-25",
       "slots": 11,
       "number": 25,
-      "equation": "36*5+61=241"
+      "equation": "2+835-5=832"
     },
     {
       "id": "11-26",
       "slots": 11,
       "number": 26,
-      "equation": "83+3+61=147"
+      "equation": "9-7+65+7=74"
     },
     {
       "id": "11-27",
       "slots": 11,
       "number": 27,
-      "equation": "9147+3=9150"
+      "equation": "4+2*8+12=32"
     },
     {
       "id": "11-28",
       "slots": 11,
       "number": 28,
-      "equation": "2+19*24=458"
+      "equation": "2+7889=7891"
     },
     {
       "id": "11-29",
       "slots": 11,
       "number": 29,
-      "equation": "1-4+89-4=82"
+      "equation": "210+593=803"
     },
     {
       "id": "11-30",
       "slots": 11,
       "number": 30,
-      "equation": "81/3/9*6=18"
+      "equation": "878-317=561"
     },
     {
       "id": "12-1",
       "slots": 12,
       "number": 1,
-      "equation": "7972-66=7906"
+      "equation": "9-8+43-30=14"
     },
     {
       "id": "12-2",
       "slots": 12,
       "number": 2,
-      "equation": "686+542=1228"
+      "equation": "489+794=1283"
     },
     {
       "id": "12-3",
       "slots": 12,
       "number": 3,
-      "equation": "983+242=1225"
+      "equation": "8+892*2=1792"
     },
     {
       "id": "12-4",
       "slots": 12,
       "number": 4,
-      "equation": "130+9+78=217"
+      "equation": "8+33*85=2813"
     },
     {
       "id": "12-5",
       "slots": 12,
       "number": 5,
-      "equation": "21+3019=3040"
+      "equation": "45/4*8-27=63"
     },
     {
       "id": "12-6",
       "slots": 12,
       "number": 6,
-      "equation": "2290+54=2344"
+      "equation": "93+4612=4705"
     },
     {
       "id": "12-7",
       "slots": 12,
       "number": 7,
-      "equation": "50+449-6=493"
+      "equation": "9+746+30=785"
     },
     {
       "id": "12-8",
       "slots": 12,
       "number": 8,
-      "equation": "6244-41=6203"
+      "equation": "50+87=25+112"
     },
     {
       "id": "12-9",
       "slots": 12,
       "number": 9,
-      "equation": "6183+36=6219"
+      "equation": "83-1=461-379"
     },
     {
       "id": "12-10",
       "slots": 12,
       "number": 10,
-      "equation": "206+976=1182"
+      "equation": "289+1=23+267"
     },
     {
       "id": "12-11",
       "slots": 12,
       "number": 11,
-      "equation": "41+6097=6138"
+      "equation": "1+699-77=623"
     },
     {
       "id": "12-12",
       "slots": 12,
       "number": 12,
-      "equation": "3748+90=3838"
+      "equation": "3+514-38=479"
     },
     {
       "id": "12-13",
       "slots": 12,
       "number": 13,
-      "equation": "373+9+25=407"
+      "equation": "94+9=979-876"
     },
     {
       "id": "12-14",
       "slots": 12,
       "number": 14,
-      "equation": "3+966+17=986"
+      "equation": "8345+63=8408"
     },
     {
       "id": "12-15",
       "slots": 12,
       "number": 15,
-      "equation": "1798+69=1867"
+      "equation": "9+580*8=4649"
     },
     {
       "id": "12-16",
       "slots": 12,
       "number": 16,
-      "equation": "8+51=179-120"
+      "equation": "2+32*42=1346"
     },
     {
       "id": "12-17",
       "slots": 12,
       "number": 17,
-      "equation": "6+9+1+99=115"
+      "equation": "4*85-4=7+329"
     },
     {
       "id": "12-18",
       "slots": 12,
       "number": 18,
-      "equation": "22*46-6=1006"
+      "equation": "60-6+558=612"
     },
     {
       "id": "12-19",
       "slots": 12,
       "number": 19,
-      "equation": "831+605=1436"
+      "equation": "1+11*9+5=105"
     },
     {
       "id": "12-20",
       "slots": 12,
       "number": 20,
-      "equation": "55+9+745=809"
+      "equation": "36*2+261=333"
     },
     {
       "id": "12-21",
       "slots": 12,
       "number": 21,
-      "equation": "699+307=1006"
+      "equation": "51*9+4*2=467"
     },
     {
       "id": "12-22",
       "slots": 12,
       "number": 22,
-      "equation": "8*33+564=828"
+      "equation": "4+20+247=271"
     },
     {
       "id": "12-23",
       "slots": 12,
       "number": 23,
-      "equation": "3*14=285-243"
+      "equation": "89*96-5=8539"
     },
     {
       "id": "12-24",
       "slots": 12,
       "number": 24,
-      "equation": "6-5+87*8=697"
+      "equation": "63*2+8*6=174"
     },
     {
       "id": "12-25",
       "slots": 12,
       "number": 25,
-      "equation": "98+5215=5313"
+      "equation": "24+8145=8169"
     },
     {
       "id": "12-26",
       "slots": 12,
       "number": 26,
-      "equation": "31+98-19=110"
+      "equation": "8681+11=8692"
     },
     {
       "id": "12-27",
       "slots": 12,
       "number": 27,
-      "equation": "4*7-2+83=109"
+      "equation": "7972-66=7906"
     },
     {
       "id": "12-28",
       "slots": 12,
       "number": 28,
-      "equation": "17+2482=2499"
+      "equation": "686+542=1228"
     },
     {
       "id": "12-29",
       "slots": 12,
       "number": 29,
-      "equation": "30+9+46+3=88"
+      "equation": "983+242=1225"
     },
     {
       "id": "12-30",
       "slots": 12,
       "number": 30,
-      "equation": "736+775=1511"
+      "equation": "130+9+78=217"
     }
   ]
 }

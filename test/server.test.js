@@ -24,10 +24,10 @@ test.after(() => proc.kill());
 const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
 
 test('solo: guess, solve, leaderboard', async () => {
-  const puzzle = bank.puzzles.find((p) => p.id === '9-1');
-  const s = await post('/api/solo/start', { puzzleId: '9-1' });
-  assert.equal(s.slots, 9);
-  const g1 = await post('/api/solo/guess', { sessionId: s.sessionId, guess: '123456789' });
+  const puzzle = bank.puzzles.find((p) => p.id === '7-1');
+  const s = await post('/api/solo/start', { puzzleId: '7-1' });
+  assert.equal(s.slots, 7);
+  const g1 = await post('/api/solo/guess', { sessionId: s.sessionId, guess: '1234567' });
   assert.equal(g1.solved, false);
   assert.equal(g1.answer, undefined, 'answer must not leak before solving');
   const early = await post('/api/solo/submit', { sessionId: s.sessionId, name: 'x' });
@@ -38,8 +38,8 @@ test('solo: guess, solve, leaderboard', async () => {
   const sub = await post('/api/solo/submit', { sessionId: s.sessionId, name: 'Ada' });
   assert.equal(sub.rank, 1);
   assert.equal(sub.leaderboard[0].guesses, 2);
-  const list = await fetch(base + '/api/puzzles?slots=9').then((r) => r.json());
-  assert.equal(list.find((p) => p.id === '9-1').best, 2);
+  const list = await fetch(base + '/api/puzzles?slots=7').then((r) => r.json());
+  assert.equal(list.find((p) => p.id === '7-1').best, 2);
   assert.equal(list[0].equation, undefined, 'puzzle list must not include answers');
 });
 
@@ -117,9 +117,14 @@ test('solo: seeing the answer in one game stops another game ranking', async () 
   const puzzle = bank.puzzles.find((p) => p.id === '7-3');
   const playerId = 'test-player-1234';
   const a = await post('/api/solo/start', { puzzleId: '7-3', playerId });
-  const b = await post('/api/solo/start', { puzzleId: '7-3', playerId });
   assert.equal(a.ranked, true);
+  // A second tab resumes the same game rather than starting a fresh one.
+  const tab2 = await post('/api/solo/start', { puzzleId: '7-3', playerId });
+  assert.equal(tab2.sessionId, a.sessionId);
   await post('/api/solo/giveup', { sessionId: a.sessionId });
+  const b = await post('/api/solo/start', { puzzleId: '7-3', playerId });
+  assert.notEqual(b.sessionId, a.sessionId);
+  assert.equal(b.ranked, false);
   const g = await post('/api/solo/guess', { sessionId: b.sessionId, guess: puzzle.equation });
   assert.equal(g.solved, true);
   assert.equal(g.ranked, false);
@@ -136,7 +141,7 @@ test('solo: starting too many games is rate limited', async () => {
   const headers = { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' };
   const statuses = [];
   for (let i = 0; i < 62; i++) {
-    const r = await fetch(base + '/api/solo/start', { method: 'POST', headers, body: JSON.stringify({ slots: 9 }) });
+    const r = await fetch(base + '/api/solo/start', { method: 'POST', headers, body: JSON.stringify({ slots: 7, playerId: `rate-test-${i}-xxxx` }) });
     statuses.push(r.status);
   }
   assert.equal(statuses.filter((s) => s === 200).length, 60);
@@ -146,8 +151,80 @@ test('solo: starting too many games is rate limited', async () => {
 test('volume path is used when Railway provides one', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'equative-vol-'));
   const { execFileSync } = await import('node:child_process');
-  const out = execFileSync(process.execPath, ['-e', "import('./server/store.js').then(m => console.log(m.leaderboardPath))"], {
-    env: { ...process.env, RAILWAY_VOLUME_MOUNT_PATH: dir, LEADERBOARD_FILE: '' },
+  const out = execFileSync(process.execPath, ['-e', "import('./server/store.js').then(m => console.log(m.leaderboardPath + '|' + m.customPath))"], {
+    env: { ...process.env, RAILWAY_VOLUME_MOUNT_PATH: dir, LEADERBOARD_FILE: '', DATA_DIR: '' },
   }).toString().trim();
-  assert.equal(out, join(dir, 'leaderboard.json'));
+  assert.equal(out, join(dir, 'leaderboard.json') + '|' + join(dir, 'custom-puzzles.json'));
+});
+
+test('solo bank has no 9-box puzzles (they are for the daily)', async () => {
+  assert.equal(bank.puzzles.some((p) => p.slots === 9), false);
+  const cfg = await fetch(base + '/api/config').then((r) => r.json());
+  assert.equal(cfg.soloSlots.includes(9), false);
+});
+
+test('daily: same puzzle for everyone, resumes, answer hidden', async () => {
+  const info = await fetch(base + '/api/daily').then((r) => r.json());
+  assert.equal(info.slots, 9);
+  assert.match(info.id, /^daily-\d{4}-\d{2}-\d{2}$/);
+  assert.equal(info.equation, undefined);
+  const a = await post('/api/solo/start', { daily: true, playerId: 'daily-player-aaaa' });
+  assert.equal(a.puzzleId, info.id);
+  assert.equal(a.kind, 'daily');
+  await post('/api/solo/guess', { sessionId: a.sessionId, guess: '123456789' });
+  // Starting again (refresh, another tab) resumes the same game with its guesses.
+  const again = await post('/api/solo/start', { daily: true, playerId: 'daily-player-aaaa' });
+  assert.equal(again.sessionId, a.sessionId);
+  assert.equal(again.history.length, 1);
+  // Future dailies can't be played or peeked at.
+  const future = await post('/api/solo/start', { puzzleId: 'daily-2999-01-01', playerId: 'daily-player-aaaa' });
+  assert.equal(future.status, 410);
+  const lb = await fetch(base + '/api/leaderboard/daily-2999-01-01');
+  assert.equal(lb.status, 404);
+});
+
+test('player-set puzzles: create, share, play, difficulty', async () => {
+  const bad = await post('/api/custom/create', { equation: '1+1=3', setter: 'Sam', playerId: 'setter-sam-1234' });
+  assert.equal(bad.status, 400);
+  const p = await post('/api/custom/create', { equation: '12+34=46', setter: 'Sam', playerId: 'setter-sam-1234' });
+  assert.match(p.id, /^c-[a-z0-9]{6}$/);
+  assert.equal(p.slots, 8);
+  assert.equal(p.equation, undefined, 'answer must not be returned');
+
+  // The share link loads the app.
+  const page = await fetch(`${base}/p/${p.id.slice(2)}`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /<title>Equative<\/title>/);
+
+  // The setter's own game is practice.
+  const own = await post('/api/solo/start', { puzzleId: p.id, playerId: 'setter-sam-1234' });
+  assert.equal(own.ranked, false);
+  assert.equal(own.setter, 'Sam');
+
+  // Three players: solves in 2 and 4, and one gives up after 1 guess (counts as 12).
+  const play = async (playerId, wrong, solve) => {
+    const s = await post('/api/solo/start', { puzzleId: p.id, playerId });
+    for (let i = 0; i < wrong; i++) await post('/api/solo/guess', { sessionId: s.sessionId, guess: '99999999' });
+    return solve
+      ? post('/api/solo/guess', { sessionId: s.sessionId, guess: '12+34=46' })
+      : post('/api/solo/giveup', { sessionId: s.sessionId });
+  };
+  await play('player-one-1234', 1, true);
+  await play('player-two-1234', 3, true);
+  const last = await play('player-three-1234', 1, false);
+  assert.equal(last.puzzle.plays, 3);
+  assert.equal(last.puzzle.solves, 2);
+  assert.equal(last.puzzle.difficulty, 6); // (2 + 4 + 12) / 3
+
+  // A repeat game by the same player doesn't count.
+  await play('player-one-1234', 0, true);
+  const info = await fetch(`${base}/api/custom/${p.id}`).then((r) => r.json());
+  assert.equal(info.plays, 3);
+
+  const hardest = await fetch(base + '/api/custom/hardest?slots=8').then((r) => r.json());
+  assert.equal(hardest[0].id, p.id);
+  const newest = await fetch(base + '/api/custom/newest').then((r) => r.json());
+  assert.equal(newest[0].id, p.id);
+  const many = await post('/api/custom/many', { ids: [p.id, 'c-zzzzzz'] });
+  assert.equal(Object.keys(many).filter((k) => k !== 'status').length, 1);
 });

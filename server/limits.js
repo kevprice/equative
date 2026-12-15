@@ -30,7 +30,9 @@ export function clientIp(req) {
 export const LIMITS = {
   soloStarts: { limit: 60, windowMs: 10 * 60_000 }, // solo games started per IP
   roomCreates: { limit: 20, windowMs: 10 * 60_000 }, // rooms created per IP
+  puzzleCreates: { limit: 10, windowMs: 10 * 60_000 }, // player-set puzzles per IP
   wsMessages: { limit: 120, windowMs: 60_000 }, // WebSocket messages per connection
   maxSoloSessions: 20_000, // across the whole server
   maxRooms: 2_000,
+  maxCustomPuzzles: 50_000,
 };

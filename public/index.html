@@ -4,82 +4,91 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Equative</title>
+  <meta name="description" content="A daily equation puzzle. Crack the hidden equation: green is right, yellow is in the wrong place, red isn't in it.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="top">
-    <button class="brand" data-nav="home" aria-label="Home">
+    <a class="brand" href="/" data-link aria-label="Equative: today's puzzle">
       <span class="lights" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></span>
       <span>Equative</span>
-    </button>
+    </a>
+    <nav class="menu" aria-label="Main">
+      <a href="/" data-link data-section="daily">Daily</a>
+      <a href="/solo" data-link data-section="solo">Solo puzzles</a>
+      <a href="/head-to-head" data-link data-section="h2h">Head to head</a>
+      <a href="/set" data-link data-section="set">Puzzle setting</a>
+    </nav>
     <button class="ghost" id="help-btn" aria-label="How to play">?</button>
   </header>
 
   <main>
-    <!-- HOME -->
-    <section id="view-home" class="view">
-      <p class="lede">Crack the hidden equation. Every guess lights up
-        <b class="t-g">green</b> (right place), <b class="t-y">yellow</b> (wrong place) or <b class="t-r">red</b> (not in it).</p>
-
-      <label class="field">Your name
-        <input id="name" maxlength="20" autocomplete="nickname" placeholder="Player">
-      </label>
-
-      <div class="cards">
-        <div class="card">
-          <h2>Solo puzzles</h2>
-          <p>Work through the puzzle bank. Fewest guesses tops each puzzle's leaderboard.</p>
-          <button class="primary" data-nav="solo-list">Play solo</button>
+    <!-- GAME: daily, solo bank and player-set puzzles all play here -->
+    <section id="view-game" class="view" hidden>
+      <div class="bar">
+        <span class="bar-side"></span>
+        <div class="titles">
+          <h2 id="game-title"></h2>
+          <p id="game-subtitle" class="muted"></p>
         </div>
-        <div class="card">
-          <h2>Two players</h2>
-          <p>Each of you sets a secret equation, then race to crack the other's.</p>
-          <div class="row">
-            <label class="inline">Boxes
-              <select id="create-slots"></select>
-            </label>
-            <button class="primary" id="create-room">Create room</button>
-          </div>
-          <div class="row">
-            <input id="join-code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false">
-            <button id="join-room">Join</button>
-          </div>
+        <span class="bar-side right"><button class="ghost" id="game-giveup">Give up</button></span>
+      </div>
+      <div class="board-wrap"><div class="board" id="game-board"></div></div>
+      <div id="game-done" class="panel" hidden>
+        <h3 id="done-title"></h3>
+        <div class="answer" id="done-answer"></div>
+        <p id="done-note" class="muted"></p>
+        <div class="row center">
+          <button id="share" class="primary">Share result</button>
         </div>
+        <form id="submit-score" class="row center" hidden>
+          <input id="score-name" maxlength="20" placeholder="Your name" required>
+          <button>Add to leaderboard</button>
+        </form>
+        <p id="done-rank" class="muted"></p>
+        <div id="daily-stats" class="stats" hidden></div>
+        <h4>Leaderboard</h4>
+        <ol class="leaderboard" id="leaderboard"></ol>
+        <p id="next-daily" class="muted"></p>
+        <div class="row center" id="done-actions"></div>
       </div>
     </section>
 
     <!-- SOLO: puzzle picker -->
-    <section id="view-solo-list" class="view" hidden>
+    <section id="view-solo" class="view" hidden>
       <div class="bar">
-        <h2>Puzzles</h2>
+        <h2>Solo puzzles</h2>
         <button id="solo-random" class="primary">Random puzzle</button>
       </div>
-      <div class="tabs" id="slot-tabs" role="tablist" aria-label="Number of boxes"></div>
+      <p class="muted">Every size except 9 boxes, which is saved for the daily puzzle. Fewest guesses tops each puzzle's leaderboard.</p>
+      <div class="tabs" id="solo-tabs" role="tablist" aria-label="Number of boxes"></div>
       <div class="puzzle-grid" id="puzzle-grid"></div>
     </section>
 
-    <!-- SOLO: game -->
-    <section id="view-solo-game" class="view" hidden>
-      <div class="bar">
-        <button class="ghost" data-nav="solo-list">‹ Puzzles</button>
-        <h2 id="solo-title"></h2>
-        <button class="ghost" id="solo-giveup">Give up</button>
-      </div>
-      <div class="board-wrap"><div class="board" id="solo-board"></div></div>
-      <div id="solo-done" class="panel" hidden>
-        <h3 id="solo-done-title"></h3>
-        <div class="answer" id="solo-answer"></div>
-        <form id="solo-submit" class="row" hidden>
-          <input id="solo-name" maxlength="20" placeholder="Your name" required>
-          <button class="primary">Add to leaderboard</button>
-        </form>
-        <p id="solo-rank" class="muted"></p>
-        <h4>Leaderboard</h4>
-        <ol class="leaderboard" id="solo-leaderboard"></ol>
-        <div class="row">
-          <button id="solo-next" class="primary">Next puzzle</button>
-          <button data-nav="solo-list">All puzzles</button>
+    <!-- HEAD TO HEAD: create or join a room -->
+    <section id="view-h2h" class="view" hidden>
+      <h2>Head to head</h2>
+      <p class="muted">You each set a secret equation, then race to crack the other's. You guess at the same time each round and see each other's progress. First to all green wins.</p>
+      <label class="field">Your name
+        <input id="name" maxlength="20" autocomplete="nickname" placeholder="Player">
+      </label>
+      <div class="cards">
+        <div class="card">
+          <h3>Start a game</h3>
+          <p>Create a room, then send the link or code to your opponent.</p>
+          <div class="row">
+            <label class="inline">Boxes <select id="create-slots"></select></label>
+            <button class="primary" id="create-room">Create room</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Join a game</h3>
+          <p>Got a code from a friend? Enter it here.</p>
+          <div class="row">
+            <input id="join-code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false">
+            <button class="primary" id="join-room">Join</button>
+          </div>
         </div>
       </div>
     </section>
@@ -126,6 +135,49 @@
       </div>
     </section>
 
+    <!-- PUZZLE SETTING -->
+    <section id="view-set" class="view" hidden>
+      <h2>Puzzle setting</h2>
+      <p class="muted">Set your own puzzle and send the link to friends, or let anyone on the site have a go. The hardest puzzles of each size make the leaderboard.</p>
+
+      <div class="panel left">
+        <h3>Set a puzzle</h3>
+        <div class="tabs" id="set-tabs" role="tablist" aria-label="Number of boxes"></div>
+        <div class="board-wrap"><div class="board" id="set-board"></div></div>
+        <div class="row center">
+          <input id="setter-name" maxlength="20" placeholder="Your name (shown as the setter)">
+          <button id="set-random">Random</button>
+          <button id="set-create" class="primary">Publish puzzle</button>
+        </div>
+        <div id="set-created" hidden>
+          <p class="ok-text">Published! Send this link to challenge people:</p>
+          <div class="row center">
+            <input id="set-link" readonly class="link-box">
+            <button id="set-copy" class="primary">Copy link</button>
+            <button id="set-share">Share</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel left">
+        <h3>Your puzzles</h3>
+        <div id="my-puzzles" class="plist"></div>
+      </div>
+
+      <div class="panel left">
+        <div class="bar">
+          <h3>Play other people's puzzles</h3>
+          <div class="toggle" role="tablist" aria-label="Sort">
+            <button data-sort="hardest" aria-selected="true">Hardest</button>
+            <button data-sort="newest">Newest</button>
+          </div>
+        </div>
+        <div class="tabs" id="browse-tabs" role="tablist" aria-label="Number of boxes"></div>
+        <p id="browse-note" class="muted small"></p>
+        <div id="browse-list" class="plist"></div>
+      </div>
+    </section>
+
     <p id="toast" class="toast" role="status" aria-live="polite"></p>
   </main>
 
@@ -134,12 +186,12 @@
   <dialog id="help">
     <h2>How to play</h2>
     <ul>
-      <li>An equation fills every box, using <span class="mono">0–9 + − × ÷ ^ =</span>.</li>
-      <li>It must be true, e.g. <span class="mono">90+9^0=91</span>. Normal order of operations (<span class="mono">^</span> first, then <span class="mono">× ÷</span>, then <span class="mono">+ −</span>), no leading zeros like <span class="mono">07</span>, one <span class="mono">=</span>, and no negative signs at the start.</li>
-      <li>Guesses don't have to be valid equations. Fill all the boxes and submit.</li>
+      <li>Crack the hidden equation. It fills every box, using <span class="mono">0–9 + − × ÷ ^ =</span>.</li>
+      <li>Type any guess and press Enter. Guesses don't have to be real equations.</li>
       <li><b class="t-g">Green</b>: right symbol, right box. <b class="t-y">Yellow</b>: in the equation, but somewhere else. <b class="t-r">Red</b>: not in the equation (or not that many times).</li>
-      <li><b>Two players:</b> both set a secret equation, then guess at the same time each round. You see each other's guesses and colours. First to all-green wins; both in the same round is a draw.</li>
-      <li><b>Solo:</b> crack bank puzzles in as few guesses as you can to top the leaderboard.</li>
+      <li>The hidden equation is always true, e.g. <span class="mono">90+9^0=91</span>. Normal order of operations (<span class="mono">^</span> first, then <span class="mono">× ÷</span>, then <span class="mono">+ −</span>), no leading zeros like <span class="mono">07</span>, one <span class="mono">=</span>, and no negative sign at the start.</li>
+      <li><b>Daily:</b> a new 9-box puzzle every day at midnight UTC, the same for everyone.</li>
+      <li><b>Solo puzzles:</b> a bank of puzzles from 5 to 12 boxes. <b>Head to head:</b> race a friend to crack each other's equation. <b>Puzzle setting:</b> set your own and see who can crack it.</li>
       <li>Keyboard works too: type digits and <span class="mono">+ - * / ^ =</span> (or <span class="mono">x</span> for ×), Enter to submit, Backspace to delete.</li>
     </ul>
     <form method="dialog"><button class="primary">Got it</button></form>

@@ -1,40 +1,46 @@
-// Puzzle bank (read-only) and leaderboard (saved to a JSON file).
+// Saved data: the solo puzzle bank (read-only, in the repo) plus leaderboards and
+// player-set puzzles (written at runtime).
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dataDir = fileURLToPath(new URL('../data/', import.meta.url));
-const bankFile = dataDir + 'bank.json';
-// On Railway, attach a volume and the leaderboard is kept there automatically,
-// so it survives redeploys. LEADERBOARD_FILE overrides the location.
-const boardFile = process.env.LEADERBOARD_FILE
-  || (process.env.RAILWAY_VOLUME_MOUNT_PATH && join(process.env.RAILWAY_VOLUME_MOUNT_PATH, 'leaderboard.json'))
-  || dataDir + 'leaderboard.json';
-mkdirSync(dirname(boardFile), { recursive: true });
-export const leaderboardPath = boardFile;
+const repoData = fileURLToPath(new URL('../data/', import.meta.url));
 
-const KEEP = 100; // entries kept per puzzle
-export const SHOW = 10; // entries shown per puzzle
+// Runtime data goes to the Railway volume when one is attached, so it survives redeploys.
+// DATA_DIR overrides that; LEADERBOARD_FILE overrides just the leaderboard (kept for compatibility).
+const runtimeDir = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || repoData;
+export const leaderboardPath = process.env.LEADERBOARD_FILE || join(runtimeDir, 'leaderboard.json');
+export const customPath = join(dirname(leaderboardPath), 'custom-puzzles.json');
+mkdirSync(dirname(leaderboardPath), { recursive: true });
 
-const bank = JSON.parse(readFileSync(bankFile, 'utf8')).puzzles;
-const byId = new Map(bank.map((p) => [p.id, p]));
-
-export const getPuzzle = (id) => byId.get(id) ?? null;
-export const puzzlesForSlots = (slots) => bank.filter((p) => p.slots === slots);
-
-/** @type {Record<string, {name: string, guesses: number, ms: number, at: string}[]>} */
-let boards = {};
-if (existsSync(boardFile)) {
-  try { boards = JSON.parse(readFileSync(boardFile, 'utf8')); } catch { boards = {}; }
+export function loadJson(file, fallback) {
+  if (!existsSync(file)) return fallback;
+  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return fallback; }
 }
 
 // Written straight away (not batched): Railway stops old deployments almost
-// immediately on redeploy, so a delayed write could lose a score.
-function save() {
-  const tmp = boardFile + '.tmp';
-  writeFileSync(tmp, JSON.stringify(boards));
-  renameSync(tmp, boardFile);
+// immediately on redeploy, so a delayed write could lose data.
+export function saveJson(file, data) {
+  const tmp = file + '.tmp';
+  writeFileSync(tmp, JSON.stringify(data));
+  renameSync(tmp, file);
 }
+
+export const readRepoJson = (name) => JSON.parse(readFileSync(join(repoData, name), 'utf8'));
+
+// ---------- solo bank ----------
+const bank = readRepoJson('bank.json').puzzles.map((p) => ({ ...p, kind: 'bank' }));
+const byId = new Map(bank.map((p) => [p.id, p]));
+export const getBankPuzzle = (id) => byId.get(id) ?? null;
+export const puzzlesForSlots = (slots) => bank.filter((p) => p.slots === slots);
+export const bankSlots = [...new Set(bank.map((p) => p.slots))].sort((a, b) => a - b);
+
+// ---------- leaderboards (keyed by puzzle id) ----------
+const KEEP = 100; // entries kept per puzzle
+export const SHOW = 10; // entries shown per puzzle
+
+/** @type {Record<string, {name: string, guesses: number, ms: number, at: string}[]>} */
+const boards = loadJson(leaderboardPath, {});
 
 const sortEntries = (a, b) => a.guesses - b.guesses || a.ms - b.ms || a.at.localeCompare(b.at);
 
@@ -54,7 +60,7 @@ export function addEntry(puzzleId, entry) {
   list.sort(sortEntries);
   const rank = list.indexOf(entry) + 1;
   if (list.length > KEEP) list.length = KEEP;
-  save();
+  saveJson(leaderboardPath, boards);
   return rank;
 }
 

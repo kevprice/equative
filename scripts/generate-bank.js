@@ -1,28 +1,39 @@
-// Builds data/bank.json: the fixed list of solo puzzles, per slot count.
-// Seeded, so re-running gives the same bank. Usage: npm run generate-bank [perLength] [seed]
+// Builds the fixed puzzle lists:
+//   data/bank.json  - solo puzzles, 30 for every box count except 9
+//   data/daily.json - 9-box puzzles reserved for the daily puzzle
+// Seeded, so re-running gives the same puzzles. Usage: npm run generate-bank
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { generateEquation, mulberry32 } from '../shared/generator.js';
 import { MIN_SLOTS, MAX_SLOTS } from '../shared/engine.js';
 
-const perLength = Number(process.argv[2] ?? 30);
-const seed = Number(process.argv[3] ?? 20261215);
-const rng = mulberry32(seed);
+export const DAILY_SLOTS = 9;
+const SOLO_PER_LENGTH = 30;
+const DAILY_COUNT = 1000;
 
-const puzzles = [];
-for (let slots = MIN_SLOTS; slots <= MAX_SLOTS; slots++) {
+function unique(slots, count, rng) {
   const seen = new Set();
-  let n = 0;
-  let tries = 0;
-  while (n < perLength && tries++ < perLength * 50) {
-    const eq = generateEquation(slots, rng);
-    if (seen.has(eq)) continue;
-    seen.add(eq);
-    n++;
-    puzzles.push({ id: `${slots}-${n}`, slots, number: n, equation: eq });
-  }
+  for (let tries = 0; seen.size < count && tries < count * 50; tries++) seen.add(generateEquation(slots, rng));
+  return [...seen];
 }
 
-const out = fileURLToPath(new URL('../data/bank.json', import.meta.url));
-writeFileSync(out, JSON.stringify({ seed, puzzles }, null, 2) + '\n');
-console.log(`Wrote ${puzzles.length} puzzles to ${out}`);
+const write = (file, data) => {
+  const out = fileURLToPath(new URL(`../data/${file}`, import.meta.url));
+  writeFileSync(out, JSON.stringify(data, null, 2) + '\n');
+  console.log(`Wrote ${out}`);
+};
+
+const soloSeed = 20261215;
+const soloRng = mulberry32(soloSeed);
+const puzzles = [];
+for (let slots = MIN_SLOTS; slots <= MAX_SLOTS; slots++) {
+  if (slots === DAILY_SLOTS) continue;
+  unique(slots, SOLO_PER_LENGTH, soloRng).forEach((equation, i) => {
+    puzzles.push({ id: `${slots}-${i + 1}`, slots, number: i + 1, equation });
+  });
+}
+write('bank.json', { seed: soloSeed, puzzles });
+
+const dailySeed = 99991231;
+const equations = unique(DAILY_SLOTS, DAILY_COUNT, mulberry32(dailySeed));
+write('daily.json', { seed: dailySeed, slots: DAILY_SLOTS, equations });
