@@ -1,4 +1,4 @@
-// Core rules for Equation Traffic Lights. Shared by the server and the browser.
+// Core rules for Equative. Shared by the server and the browser.
 //
 // An equation is a string of exactly `slots` characters from SYMBOLS, e.g. "90+9^0=91".
 // Internally multiply is "*" and divide is "/"; the UI shows them as × and ÷.

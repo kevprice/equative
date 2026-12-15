@@ -1,6 +1,6 @@
-# Equation Traffic Lights
+# Equative
 
-A Wordle-style equation game (inspired by the "equation traffic lights" game from *The Devil's Plan* season 3).
+A Wordle-style equation game for one or two players.
 
 Every equation fills a row of boxes (9 by default, 5–12 allowed) with `0-9 + − × ÷ ^ =`, e.g. `90+9^0=91`.
 Each guess lights up per box:

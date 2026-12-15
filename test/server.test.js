@@ -13,7 +13,7 @@ const base = `http://localhost:${PORT}`;
 let proc;
 
 test.before(async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'etl-'));
+  const dir = mkdtempSync(join(tmpdir(), 'equative-'));
   proc = spawn(process.execPath, ['server/index.js'], {
     env: { ...process.env, PORT, LEADERBOARD_FILE: join(dir, 'lb.json') }, stdio: ['ignore', 'pipe', 'inherit'],
   });

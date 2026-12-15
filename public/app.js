@@ -12,9 +12,9 @@ const el = (tag, cls, text) => {
   return e;
 };
 const store = {
-  get: (k, d = null) => { try { return JSON.parse(localStorage.getItem('etl.' + k)) ?? d; } catch { return d; } },
-  set: (k, v) => localStorage.setItem('etl.' + k, JSON.stringify(v)),
-  del: (k) => localStorage.removeItem('etl.' + k),
+  get: (k, d = null) => { try { return JSON.parse(localStorage.getItem('equative.' + k)) ?? d; } catch { return d; } },
+  set: (k, v) => localStorage.setItem('equative.' + k, JSON.stringify(v)),
+  del: (k) => localStorage.removeItem('equative.' + k),
 };
 
 let toastTimer;
@@ -304,9 +304,9 @@ let ws = null;
 let room = null; // latest state from the server
 // Room credentials live in sessionStorage: a refresh rejoins the room, but each tab is its own player.
 const roomStore = {
-  get: () => { try { return JSON.parse(sessionStorage.getItem('etl.room')); } catch { return null; } },
-  set: (v) => sessionStorage.setItem('etl.room', JSON.stringify(v)),
-  del: () => sessionStorage.removeItem('etl.room'),
+  get: () => { try { return JSON.parse(sessionStorage.getItem('equative.room')); } catch { return null; } },
+  set: (v) => sessionStorage.setItem('equative.room', JSON.stringify(v)),
+  del: () => sessionStorage.removeItem('equative.room'),
 };
 let creds = roomStore.get(); // { code, token }
 let wantConnection = false;

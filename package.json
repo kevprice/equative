@@ -1,5 +1,5 @@
 {
-  "name": "equation-traffic-lights",
+  "name": "equative",
   "version": "0.1.0",
   "description": "Wordle-style equation guessing game: 2-player rooms and a solo puzzle bank with leaderboards.",
   "type": "module",

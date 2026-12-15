@@ -95,4 +95,4 @@ setInterval(() => {
 }, 30_000).unref();
 wss.on('connection', (ws) => { ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; }); });
 
-server.listen(PORT, () => console.log(`Equation Traffic Lights on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Equative on http://localhost:${PORT}`));
